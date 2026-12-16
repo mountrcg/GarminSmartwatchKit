@@ -72,6 +72,17 @@ struct GarminSettingsView: View {
                 Text(LocalizedString("Experimental. The chosen Garmin watch apps show glucose, loop status and therapy values. Nothing is sent from the watch.", comment: "Garmin settings: what the plugin does"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                HStack {
+                    Spacer()
+                    GarminHelpButton(
+                        title: LocalizedString("About Garmin", comment: "Garmin settings: about help title"),
+                        text: LocalizedString(
+                            "This sends glucose, trend, insulin on board, carbs on board, basal rate, override and temp target, and target glucose to the chosen Garmin watch apps, continuously while the app runs. It only sends: nothing you do on the watch reaches the app. A watchface takes over the watch's main screen; a datafield is one tile in an activity; Complication is a small Connect IQ widget other watchfaces can show. Choose whichever combination fits how the watch is used.",
+                            comment: "Garmin settings: about help text"
+                        )
+                    )
+                    Spacer()
+                }
             }
 
             if model.isConnectMobileMissing {
@@ -160,7 +171,14 @@ struct GarminSettingsView: View {
             .onDelete(perform: model.removeDevices)
             Button(LocalizedString("Add Garmin Watch", comment: "Garmin settings: choose watches in Garmin Connect"), action: model.addDevices)
         } header: {
-            Text(LocalizedString("Watches", comment: "Garmin settings: devices section"))
+            GarminSectionHeader(
+                title: LocalizedString("Watches", comment: "Garmin settings: devices section"),
+                helpTitle: LocalizedString("Watches", comment: "Garmin settings: watches help title"),
+                helpText: LocalizedString(
+                    "Every watch added here gets the same data at the same time. Garmin Connect, not this app, pairs a watch with the phone in the first place; adding it here only tells this app to send to it. Removing a watch here stops the sends; it doesn't unpair it from Garmin Connect or remove anything already installed on it.",
+                    comment: "Garmin settings: watches help text"
+                )
+            )
         } footer: {
             Text(LocalizedString("Garmin Connect opens to choose the watches. Swipe, or tap Edit, to remove one.", comment: "Garmin settings: devices footer"))
         }
@@ -178,7 +196,14 @@ struct GarminSettingsView: View {
             }
             Toggle(LocalizedString("Send to Watchface", comment: "Garmin settings: watchface data toggle"), isOn: $model.settings.isWatchfaceDataEnabled)
         } header: {
-            Text(LocalizedString("Watch Apps", comment: "Garmin settings: watch apps section"))
+            GarminSectionHeader(
+                title: LocalizedString("Watch Apps", comment: "Garmin settings: watch apps section"),
+                helpTitle: LocalizedString("Watch Apps", comment: "Garmin settings: watch apps help title"),
+                helpText: LocalizedString(
+                    "Trio and SwissAlpine are watchfaces: installing and selecting one on the watch replaces its own watchface. Complication is different: it's a Connect IQ widget, so it can run as a small tile on any watchface that has a complication slot, including one that isn't Trio or SwissAlpine. Send to Watchface turns off automatically whenever the watchface choice changes here, since the watch itself still shows whatever was running before until it's switched there too; turn it back on once that's done.",
+                    comment: "Garmin settings: watch apps help text"
+                )
+            )
         } footer: {
             Text(LocalizedString("Turn off Send to Watchface to use only datafields. Complication is a watch app that puts the values in any watchface's complications.", comment: "Garmin settings: watch apps footer"))
         }
@@ -205,7 +230,14 @@ struct GarminSettingsView: View {
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         } header: {
-            Text(LocalizedString("Datafields", comment: "Garmin settings: datafields section"))
+            GarminSectionHeader(
+                title: LocalizedString("Datafields", comment: "Garmin settings: datafields section"),
+                helpTitle: LocalizedString("Datafields", comment: "Garmin settings: datafields help title"),
+                helpText: LocalizedString(
+                    "A datafield is a tile inside an activity on the watch, the way any other fitness app's datafields are: it shows up only once an activity is started and that datafield is added to it on the watch, separately from whatever watchface is running. More than one can be ticked at once, and each is registered and sent to independently. LoopGraph draws a short history and forecast graph; it isn't in the Connect IQ store, so it has to be built from its own source and installed by hand.",
+                    comment: "Garmin settings: datafields help text"
+                )
+            )
         } footer: {
             Text(LocalizedString("Choose the datafields you use in activities on the watch, or none. LoopGraph isn't in the Connect IQ store: build it from its source and install it on the watch yourself.", comment: "Garmin settings: datafields footer"))
         }
@@ -232,7 +264,14 @@ struct GarminSettingsView: View {
                 }
             }
         } header: {
-            Text(LocalizedString("Display", comment: "Garmin settings: display section"))
+            GarminSectionHeader(
+                title: LocalizedString("Display", comment: "Garmin settings: display section"),
+                helpTitle: LocalizedString("Display", comment: "Garmin settings: display help title"),
+                helpText: LocalizedString(
+                    "Primary and Secondary Value are shown only by the apps whose own display includes them, next to glucose; which those are, and their current choice, is in the footer below once a watchface or datafield that reads them is chosen. Glucose Colors chooses between a colour that updates as glucose moves (Dynamic) and one that only reflects the current range (Static); which colours either uses is set by the watch app itself, not here.",
+                    comment: "Garmin settings: display help text"
+                )
+            )
         } footer: {
             if content.contains(.attributes) {
                 Text(String(
@@ -272,7 +311,14 @@ struct GarminSettingsView: View {
                 }
             }
         } header: {
-            Text(LocalizedString("Time in Range", comment: "Garmin settings: time in range section"))
+            GarminSectionHeader(
+                title: LocalizedString("Time in Range", comment: "Garmin settings: time in range section"),
+                helpTitle: LocalizedString("Time in Range", comment: "Garmin settings: time in range help title"),
+                helpText: LocalizedString(
+                    "The share of glucose readings below, in and above the target range, as a chosen watch app shows it. Period sets how far back the readings counted reach: since midnight, or the past 24 hours. Range sets what counts as in range: it matches whichever of the app's own two presets its Time in Range setting uses, not a value typed in here.",
+                    comment: "Garmin settings: time in range help text"
+                )
+            )
         } footer: {
             Text(LocalizedString("The share of glucose readings below, in and above the range.", comment: "Garmin settings: time in range footer"))
         }
