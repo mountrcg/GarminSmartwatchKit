@@ -24,15 +24,25 @@ import Testing
     @Test("Settings from before commands existed keep their values and leave commands off")
     func previousVersionKeepsValues() throws {
         let json = """
-        {"watchface": "complication", "datafield": "trio", "primaryAttributeChoice": "sensRatio", \
+        {"watchface": "swissalpine", "datafield": "trio", "primaryAttributeChoice": "sensRatio", \
         "isWatchfaceDataEnabled": true}
         """
         let settings = try decode(json)
 
-        #expect(settings.watchface == .complication)
+        #expect(settings.watchface == .swissalpine)
         #expect(settings.datafields == [.trio])
         #expect(settings.primaryAttributeChoice == .sensRatio)
         #expect(settings.isCommandControlEnabled == false)
+    }
+
+    @Test("A saved watchface of the retired Complication choice turns the App toggle on instead")
+    func previousComplicationWatchfaceBecomesAppToggle() throws {
+        let json = #"{"watchface": "complication", "datafield": "trio", "isWatchfaceDataEnabled": true}"#
+        let settings = try decode(json)
+
+        #expect(settings.watchface == .trio, "Falls back to the default, like any other retired choice")
+        #expect(settings.isWatchfaceDataEnabled == false, "No new watchface is registered in its place")
+        #expect(settings.isComplicationEnabled, "The Complication app keeps running instead")
     }
 
     @Test("An unreadable command setting decodes as off without resetting the others")

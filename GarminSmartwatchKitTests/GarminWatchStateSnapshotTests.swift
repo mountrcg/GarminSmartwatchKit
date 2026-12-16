@@ -70,7 +70,7 @@ import Testing
             ),
             scheduledBasalRate: scheduledBasalRate.map { LoopQuantity(unit: .internationalUnitsPerHour, doubleValue: $0) },
             tempBasal: tempBasalRate.map {
-                DoseEntry(type: .tempBasal, startDate: now, endDate: now.addingTimeInterval(1800), value: $0, unit: .unitsPerHour)
+                DoseEntry(type: .tempBasal, startDate: now, endDate: now.addingTimeInterval(1800), value: $0, unit: .unitsPerHour, decisionId: nil)
             },
             insulinSensitivity: insulinSensitivity,
             correctionRange: correctionRange
@@ -640,7 +640,7 @@ import Testing
         #expect(GarminDatafield.none.payloadContent.isEmpty)
 
         var settings = GarminWatchSettings()
-        settings.watchface = .complication
+        settings.isComplicationEnabled = true
         settings.datafields = []
         #expect(settings.payloadContent == [.attributes, .colorScheme])
         // Send to Watchface off only while switching: the watchface still counts.

@@ -205,6 +205,7 @@ public final class GarminSmartwatchManager: NSObject {
     private var currentWatchface: GarminWatchface { settings.watchface }
     private var currentDatafields: [GarminDatafield] { settings.datafields }
     private var isWatchfaceDataEnabled: Bool { settings.isWatchfaceDataEnabled }
+    private var isComplicationEnabled: Bool { settings.isComplicationEnabled }
 
     /// Which of the chosen watch apps `uuid` is; `nil` for an app the settings don't name.
     /// Every question about a particular app (its name, what it reads) starts here.
@@ -212,6 +213,7 @@ public final class GarminSmartwatchManager: NSObject {
         guard let uuid else { return nil }
         if uuid == currentWatchface.watchfaceUUID { return .watchface(currentWatchface) }
         if let datafield = currentDatafields.first(where: { $0.datafieldUUID == uuid }) { return .datafield(datafield) }
+        if uuid == GarminComplicationApp.uuid { return .complication }
         return nil
     }
 
@@ -254,8 +256,9 @@ public final class GarminSmartwatchManager: NSObject {
     private func settingsDidChange(from old: GarminWatchSettings) {
         if settings.watchface != old.watchface || settings.datafields != old.datafields
             || settings.isWatchfaceDataEnabled != old.isWatchfaceDataEnabled
+            || settings.isComplicationEnabled != old.isComplicationEnabled
         {
-            log("Garmin watchface or data fields changed, re-registering devices")
+            log("Garmin watchface, data fields or Complication app changed, re-registering devices")
             registerDevices(devices)
         }
         triggerWatchStateUpdate(triggeredBy: "Settings")
@@ -298,6 +301,16 @@ public final class GarminSmartwatchManager: NSObject {
                 log("Registered Garmin \(appDetailedName(for: datafieldUUID))")
                 watchApps.append(datafieldApp)
                 connectIQClient?.registerApp(datafieldApp, delegate: self)
+            }
+
+            // The Complication app, independent of the watchface and data fields
+            if isComplicationEnabled,
+               let complicationUUID = GarminComplicationApp.uuid,
+               let complicationApp = IQApp(uuid: complicationUUID, store: UUID(), device: device)
+            {
+                log("Registered Garmin \(appDetailedName(for: complicationUUID))")
+                watchApps.append(complicationApp)
+                connectIQClient?.registerApp(complicationApp, delegate: self)
             }
         }
         let registeredKeys = Set(watchApps.compactMap(deliveryKey(for:)))

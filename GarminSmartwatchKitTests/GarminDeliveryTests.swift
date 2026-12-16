@@ -95,14 +95,15 @@ final class DeliveryRig {
     let deviceA = IQDevice(id: UUID(), modelName: "fenix 8", friendlyName: "A")!
     let deviceB = IQDevice(id: UUID(), modelName: "Enduro 3", friendlyName: "B")!
 
-    let watchfaceUUID = GarminWatchface.complication.watchfaceUUID!
+    let complicationUUID = GarminComplicationApp.uuid!
     let swissalpineUUID = GarminDatafield.swissalpine.datafieldUUID!
     let trioFieldUUID = GarminDatafield.trio.datafieldUUID!
 
-    /// The complication watch app and the Swissalpine datafield on both devices unless told otherwise.
+    /// The Complication app and the Swissalpine datafield on both devices unless told otherwise.
     init(
-        watchface: GarminWatchface = .complication,
-        isWatchfaceDataEnabled: Bool = true,
+        watchface: GarminWatchface = .trio,
+        isWatchfaceDataEnabled: Bool = false,
+        isComplicationEnabled: Bool = true,
         datafields: [GarminDatafield] = [.swissalpine],
         devices: [Int] = [0, 1]
     ) {
@@ -111,6 +112,7 @@ final class DeliveryRig {
         var settings = GarminWatchSettings()
         settings.watchface = watchface
         settings.isWatchfaceDataEnabled = isWatchfaceDataEnabled
+        settings.isComplicationEnabled = isComplicationEnabled
         settings.datafields = datafields
         manager.settings = settings
         let all = [deviceA, deviceB]
@@ -171,7 +173,7 @@ final class DeliveryRig {
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 4)
         for device in [rig.deviceA, rig.deviceB] {
-            #expect(rig.sends(to: rig.watchfaceUUID, on: device).count == 1)
+            #expect(rig.sends(to: rig.complicationUUID, on: device).count == 1)
             #expect(rig.sends(to: rig.swissalpineUUID, on: device).count == 1)
         }
         #expect(rig.manager.lastSentDataHashes.count == 4)
@@ -200,7 +202,7 @@ final class DeliveryRig {
     @Test("A registered app is the chosen watchface or datafield; any other app is none of them")
     func chosenApp() {
         let rig = DeliveryRig(devices: [0])
-        #expect(rig.manager.chosenApp(for: rig.watchfaceUUID) == .watchface(.complication))
+        #expect(rig.manager.chosenApp(for: rig.complicationUUID) == .complication)
         #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == .datafield(.swissalpine))
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == nil, "Not the chosen datafield")
         #expect(rig.manager.chosenApp(for: UUID()) == nil)
@@ -213,7 +215,7 @@ final class DeliveryRig {
         let rig = DeliveryRig(devices: [0])
         rig.manager.broadcastWatchStateData(fullState())
 
-        let watchApp = try #require(rig.sends(to: rig.watchfaceUUID).first?.message as? [[String: Any]])
+        let watchApp = try #require(rig.sends(to: rig.complicationUUID).first?.message as? [[String: Any]])
         #expect(Set(watchApp[0].keys) == ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice", "glucoseColorScheme"])
         #expect(watchApp.count == 2, "History entries are kept")
 
@@ -225,7 +227,7 @@ final class DeliveryRig {
     @Test("Several datafields: each is registered, is a chosen app and gets its own message")
     func severalDatafields() throws {
         let rig = DeliveryRig(datafields: [.swissalpine, .trio], devices: [0])
-        #expect(Set(rig.spy.registeredApps.map(\.appUUID)) == [rig.watchfaceUUID, rig.swissalpineUUID, rig.trioFieldUUID])
+        #expect(Set(rig.spy.registeredApps.map(\.appUUID)) == [rig.complicationUUID, rig.swissalpineUUID, rig.trioFieldUUID])
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == .datafield(.trio))
         #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == .datafield(.swissalpine))
 
@@ -291,12 +293,12 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 1)
     }
 
-    @Test("Without the watchface enabled only the datafield gets sent to")
-    func watchfaceDisabled() {
-        let rig = DeliveryRig(isWatchfaceDataEnabled: false, devices: [0])
+    @Test("Without the Complication app enabled only the datafield gets sent to")
+    func complicationDisabled() {
+        let rig = DeliveryRig(isComplicationEnabled: false, devices: [0])
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 1)
-        #expect(rig.sends(to: rig.watchfaceUUID).isEmpty)
+        #expect(rig.sends(to: rig.complicationUUID).isEmpty)
         #expect(rig.sends(to: rig.swissalpineUUID).count == 1)
     }
 
@@ -327,7 +329,7 @@ final class DeliveryRig {
         await rig.settle()
 
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceA).count == 1)
-        #expect(rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 2)
+        #expect(rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 2)
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceB).count == 2)
         // The newest state is what it is owed.
         let key = rig.key(rig.swissalpineUUID, on: rig.deviceA)
@@ -427,7 +429,7 @@ final class DeliveryRig {
         rig.broadcast(120)
         #expect(rig.sends(to: rig.swissalpineUUID).count == 2)
         #expect(rig.manager.lastSentDataHashes[key] != nil)
-        #expect(rig.sends(to: rig.watchfaceUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
+        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
     }
 
     // MARK: - Status requests
@@ -435,12 +437,12 @@ final class DeliveryRig {
     @Test("A status request makes the next broadcast reach the app, even when an older send confirms the same state meanwhile")
     func statusRequestForcesNextBroadcast() async {
         let rig = DeliveryRig(datafields: [], devices: [0])
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         rig.spy.holdsCompletions = true
         rig.broadcast(120)
         #expect(rig.spy.pendingCount == 1)
 
-        rig.manager.receivedMessage("status", from: rig.app(rig.watchfaceUUID, on: rig.deviceA))
+        rig.manager.receivedMessage("status", from: rig.app(rig.complicationUUID, on: rig.deviceA))
         #expect(await rig.eventually { rig.manager.forcedStateKeys.contains(key) })
 
         // The send in flight before the request succeeds afterwards and confirms the same state.
@@ -459,9 +461,9 @@ final class DeliveryRig {
     @Test("A status request from an unreachable app leaves the state owed instead")
     func statusRequestWhileDisconnected() async {
         let rig = DeliveryRig(datafields: [], devices: [0])
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         rig.broadcast(120)
-        rig.manager.receivedMessage("status", from: rig.app(rig.watchfaceUUID, on: rig.deviceA))
+        rig.manager.receivedMessage("status", from: rig.app(rig.complicationUUID, on: rig.deviceA))
         #expect(await rig.eventually { rig.manager.forcedStateKeys.contains(key) })
 
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
@@ -473,7 +475,7 @@ final class DeliveryRig {
 
     @Test("A watchface's status request sends nothing it already confirmed; a changed state still goes")
     func statusRequestWhenChanged() async {
-        let rig = DeliveryRig(watchface: .swissalpine, datafields: [], devices: [0])
+        let rig = DeliveryRig(watchface: .swissalpine, isWatchfaceDataEnabled: true, isComplicationEnabled: false, datafields: [], devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
         rig.broadcast(120)
@@ -492,7 +494,7 @@ final class DeliveryRig {
 
     @Test("A watchface owed a state gets it when it asks")
     func statusRequestWhenChangedFlushesOwed() async {
-        let rig = DeliveryRig(watchface: .swissalpine, datafields: [], devices: [0])
+        let rig = DeliveryRig(watchface: .swissalpine, isWatchfaceDataEnabled: true, isComplicationEnabled: false, datafields: [], devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_DeviceIsBusy, for: faceUUID, on: rig.deviceA.uuid)
@@ -511,12 +513,12 @@ final class DeliveryRig {
     @Test("Another failure is resent exactly once after the retry delay")
     func resendOnce() async {
         let rig = DeliveryRig(datafields: [], devices: [0])
-        rig.spy.script([.failure_Timeout, .success], for: rig.watchfaceUUID, on: rig.deviceA.uuid)
+        rig.spy.script([.failure_Timeout, .success], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 1, "The resend waits for the delay")
 
         #expect(await rig.eventually { rig.spy.sent.count == 2 })
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         #expect(await rig.eventually { rig.manager.lastSentDataHashes[key] != nil })
         #expect(rig.manager.owedDeliveries[key] == nil)
 
@@ -527,11 +529,11 @@ final class DeliveryRig {
     @Test("When the resend fails too, no third attempt is made and the state stays owed")
     func failedResendStaysOwed() async {
         let rig = DeliveryRig(datafields: [], devices: [0])
-        rig.spy.setResult(.failure_DeviceIsBusy, for: rig.watchfaceUUID, on: rig.deviceA.uuid)
+        rig.spy.setResult(.failure_DeviceIsBusy, for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
         #expect(await rig.eventually { rig.spy.sent.count == 2 })
 
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         #expect(await rig.eventually { rig.manager.owedDeliveries[key]?.stateHash != nil })
         await rig.settle()
         #expect(rig.spy.sent.count == 2)
@@ -542,14 +544,14 @@ final class DeliveryRig {
     @Test("A state that failed for good goes out with the next broadcast, even an unchanged one")
     func owedStateGoesOutWithNextBroadcast() async {
         let rig = DeliveryRig()
-        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.watchfaceUUID, on: rig.deviceA.uuid)
+        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
-        #expect(await rig.eventually { rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 2 })
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        #expect(await rig.eventually { rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 2 })
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         #expect(await rig.eventually { rig.manager.owedDeliveries[key] != nil })
 
         rig.broadcast(120)
-        #expect(rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 3)
+        #expect(rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 3)
         #expect(rig.manager.owedDeliveries[key] == nil)
         #expect(rig.manager.lastSentDataHashes[key] != nil)
         await rig.settle()
@@ -559,15 +561,15 @@ final class DeliveryRig {
     @Test("A reconnect delivers the state a device's app is owed")
     func characteristicsDeliverOwedState() async {
         let rig = DeliveryRig()
-        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.watchfaceUUID, on: rig.deviceA.uuid)
+        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         #expect(await rig.eventually { rig.manager.owedDeliveries[key] != nil })
         let before = rig.spy.sent.count
 
         rig.manager.deviceCharacteristicsDiscovered(rig.deviceA)
         #expect(rig.spy.sent.count == before + 1)
-        #expect(rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 3)
+        #expect(rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 3)
         #expect(rig.manager.owedDeliveries[key] == nil)
         #expect(rig.manager.lastSentDataHashes[key] != nil)
         #expect(rig.sends(on: rig.deviceB).count == 2, "The other device was not sent to again")
@@ -576,8 +578,8 @@ final class DeliveryRig {
     @Test("A newer confirmed state replaces what an app was owed")
     func newerStateSupersedesOwed() async {
         let rig = DeliveryRig(datafields: [], devices: [0])
-        let key = rig.key(rig.watchfaceUUID, on: rig.deviceA)
-        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.watchfaceUUID, on: rig.deviceA.uuid)
+        let key = rig.key(rig.complicationUUID, on: rig.deviceA)
+        rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
         #expect(await rig.eventually { rig.manager.owedDeliveries[key] != nil })
         #expect(rig.spy.sent.count == 2)
@@ -603,9 +605,9 @@ final class DeliveryRig {
 
         #expect(rig.sends(on: rig.deviceA).isEmpty, "No SDK traffic toward a disconnected watch")
         #expect(rig.sends(on: rig.deviceB).count == 2)
-        #expect(rig.manager.owedDeliveries[rig.key(rig.watchfaceUUID, on: rig.deviceA)]?.stateHash != nil)
+        #expect(rig.manager.owedDeliveries[rig.key(rig.complicationUUID, on: rig.deviceA)]?.stateHash != nil)
         #expect(rig.manager.owedDeliveries[rig.key(rig.swissalpineUUID, on: rig.deviceA)]?.stateHash != nil)
-        #expect(rig.manager.owedDeliveries[rig.key(rig.watchfaceUUID, on: rig.deviceB)] == nil)
+        #expect(rig.manager.owedDeliveries[rig.key(rig.complicationUUID, on: rig.deviceB)] == nil)
 
         rig.broadcast(121)
         await rig.settle()
@@ -621,7 +623,7 @@ final class DeliveryRig {
         #expect(rig.sends(on: rig.deviceA).isEmpty)
 
         rig.manager.deviceCharacteristicsDiscovered(rig.deviceA)
-        #expect(rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 1)
+        #expect(rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 1)
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceA).count == 1)
         #expect(rig.manager.owedDeliveries.isEmpty)
 
@@ -639,7 +641,7 @@ final class DeliveryRig {
         rig.manager.deviceStatusChanged(rig.deviceA, status: .connected)
         // It never confirmed this state, so the same payload still goes out.
         rig.broadcast(120)
-        #expect(rig.sends(to: rig.watchfaceUUID, on: rig.deviceA).count == 1)
+        #expect(rig.sends(to: rig.complicationUUID, on: rig.deviceA).count == 1)
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceA).count == 1)
         #expect(rig.manager.owedDeliveries.isEmpty)
         #expect(rig.sends(on: rig.deviceB).count == 2, "Nothing more for the device that was never away")
@@ -681,14 +683,14 @@ final class DeliveryRig {
 
         // One device less.
         rig.manager.updateDeviceList([rig.deviceB])
-        let kept = Set([rig.key(rig.watchfaceUUID, on: rig.deviceB), rig.key(rig.swissalpineUUID, on: rig.deviceB)])
+        let kept = Set([rig.key(rig.complicationUUID, on: rig.deviceB), rig.key(rig.swissalpineUUID, on: rig.deviceB)])
         #expect(Set(rig.manager.owedDeliveries.keys) == kept)
 
         // One app less: the datafield is no longer chosen.
         var settings = rig.manager.settings
         settings.datafields = []
         rig.manager.settings = settings
-        #expect(Set(rig.manager.owedDeliveries.keys) == [rig.key(rig.watchfaceUUID, on: rig.deviceB)])
+        #expect(Set(rig.manager.owedDeliveries.keys) == [rig.key(rig.complicationUUID, on: rig.deviceB)])
 
         rig.manager.updateDeviceList([])
         #expect(rig.manager.owedDeliveries.isEmpty)
@@ -714,7 +716,7 @@ final class DeliveryRig {
         rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.swissalpineUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
 
-        let watchfaceKey = rig.key(rig.watchfaceUUID, on: rig.deviceA)
+        let watchfaceKey = rig.key(rig.complicationUUID, on: rig.deviceA)
         let swissKey = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         #expect(await rig.eventually { rig.manager.owedDeliveries[swissKey] != nil })
 
@@ -723,7 +725,7 @@ final class DeliveryRig {
         #expect(Set(rig.manager.owedDeliveries.keys) == [swissKey])
 
         rig.broadcast(120)
-        #expect(rig.sends(to: rig.watchfaceUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
+        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
         #expect(rig.sends(to: rig.swissalpineUUID).count == 3, "The owed datafield gets it again")
     }
 }

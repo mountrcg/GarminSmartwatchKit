@@ -87,6 +87,7 @@ struct GarminSettingsView: View {
             devicesSection
             watchAppSection
             datafieldsSection
+            appSection
             // Only what the chosen watchface and datafields read.
             if !content.isDisjoint(with: [.attributes, .colorScheme]) {
                 displaySection
@@ -180,7 +181,19 @@ struct GarminSettingsView: View {
         } header: {
             Text(LocalizedString("Watch Apps", comment: "Garmin settings: watch apps section"))
         } footer: {
-            Text(LocalizedString("Turn off Send to Watchface to use only datafields. Complication is a watch app that puts the values in any watchface's complications.", comment: "Garmin settings: watch apps footer"))
+            Text(LocalizedString("Turn off Send to Watchface to use only datafields.", comment: "Garmin settings: watch apps footer"))
+        }
+    }
+
+    /// The Complication app, independent of the chosen watchface and datafields, so it
+    /// can run alongside either.
+    private var appSection: some View {
+        Section {
+            Toggle(LocalizedString("Complication", comment: "Garmin settings: complication app toggle"), isOn: $model.settings.isComplicationEnabled)
+        } header: {
+            Text(LocalizedString("App", comment: "Garmin settings: app section"))
+        } footer: {
+            Text(LocalizedString("Complication is a watch app that puts the values in any watchface's complications. It can run alongside a chosen watchface or datafield.", comment: "Garmin settings: app section footer"))
         }
     }
 
@@ -252,6 +265,9 @@ struct GarminSettingsView: View {
         }
         for datafield in model.settings.datafields where datafield.payloadContent.contains(.attributes) {
             apps.append(String(format: LocalizedString("%@ (datafield)", comment: "Garmin settings: a datafield in the display footer"), datafield.displayName))
+        }
+        if model.settings.isComplicationEnabled, GarminComplicationApp.payloadContent.contains(.attributes) {
+            apps.append(String(format: LocalizedString("%@ (app)", comment: "Garmin settings: an app in the display footer"), GarminComplicationApp.displayName))
         }
         return apps
     }
