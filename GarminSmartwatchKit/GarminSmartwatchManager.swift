@@ -205,8 +205,7 @@ public final class GarminSmartwatchManager: NSObject {
     private var currentWatchface: GarminWatchface { settings.watchface }
     private var currentDatafields: [GarminDatafield] { settings.datafields }
     private var isWatchfaceDataEnabled: Bool { settings.isWatchfaceDataEnabled }
-    private var isComplicationEnabled: Bool { settings.isComplicationEnabled }
-    private var isTrioAppEnabled: Bool { settings.isTrioAppEnabled }
+    private var appChoice: GarminAppChoice { settings.appChoice }
 
     /// Which of the chosen watch apps `uuid` is; `nil` for an app the settings don't name.
     /// Every question about a particular app (its name, what it reads) starts here.
@@ -258,10 +257,9 @@ public final class GarminSmartwatchManager: NSObject {
     private func settingsDidChange(from old: GarminWatchSettings) {
         if settings.watchface != old.watchface || settings.datafields != old.datafields
             || settings.isWatchfaceDataEnabled != old.isWatchfaceDataEnabled
-            || settings.isComplicationEnabled != old.isComplicationEnabled
-            || settings.isTrioAppEnabled != old.isTrioAppEnabled
+            || settings.appChoice != old.appChoice
         {
-            log("Garmin watchface, data fields, Complication app or Trio App changed, re-registering devices")
+            log("Garmin watchface, data fields or App choice changed, re-registering devices")
             registerDevices(devices)
         }
         triggerWatchStateUpdate(triggeredBy: "Settings")
@@ -306,24 +304,13 @@ public final class GarminSmartwatchManager: NSObject {
                 connectIQClient?.registerApp(datafieldApp, delegate: self)
             }
 
-            // The Complication app, independent of the watchface and data fields
-            if isComplicationEnabled,
-               let complicationUUID = GarminComplicationApp.uuid,
-               let complicationApp = IQApp(uuid: complicationUUID, store: UUID(), device: device)
+            // The App choice, independent of the watchface and data fields
+            if let appUUID = appChoice.uuid,
+               let app = IQApp(uuid: appUUID, store: UUID(), device: device)
             {
-                log("Registered Garmin \(appDetailedName(for: complicationUUID))")
-                watchApps.append(complicationApp)
-                connectIQClient?.registerApp(complicationApp, delegate: self)
-            }
-
-            // The Trio App, independent of the watchface and data fields
-            if isTrioAppEnabled,
-               let trioAppUUID = GarminTrioApp.uuid,
-               let trioApp = IQApp(uuid: trioAppUUID, store: UUID(), device: device)
-            {
-                log("Registered Garmin \(appDetailedName(for: trioAppUUID))")
-                watchApps.append(trioApp)
-                connectIQClient?.registerApp(trioApp, delegate: self)
+                log("Registered Garmin \(appDetailedName(for: appUUID))")
+                watchApps.append(app)
+                connectIQClient?.registerApp(app, delegate: self)
             }
         }
         let registeredKeys = Set(watchApps.compactMap(deliveryKey(for:)))

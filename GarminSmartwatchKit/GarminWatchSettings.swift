@@ -248,7 +248,7 @@ public enum GarminComplicationApp {
 /// "App" toggle, independent of which watchface or datafields are chosen, so it can run
 /// alongside either.
 public enum GarminTrioApp {
-    public static let displayName = LocalizedString("Trio-WatchControl", comment: "Garmin watch app: the Trio app")
+    public static let displayName = LocalizedString("WatchControl", comment: "Garmin watch app: the Trio app")
 
     public static let uuid = UUID(uuidString: "fbab5ed8-4aa6-4f53-8fb5-732660aa2e34")
 
@@ -433,7 +433,7 @@ public enum GarminCommandApp: String, Sendable {
     /// Whether the Complication app is enabled decides, since it only gets data, and is
     /// only registered, while it is.
     public init(_ settings: GarminWatchSettings) {
-        if settings.isComplicationEnabled {
+        if settings.appChoice == .complication {
             self = .complication
         } else {
             self = settings.isCommandControlEnabled ? .watchControls : .none
@@ -460,6 +460,41 @@ public enum GarminCommandApp: String, Sendable {
     public static let appUUIDs = Set([GarminComplicationApp.uuid, GarminWatchControls.appUUID].compactMap { $0 })
 }
 
+/// The one app, if any, from the App section: independent of the chosen watchface and
+/// datafields, so it can run alongside either. Only one at a time, as each needs its own
+/// app slot on the watch.
+public enum GarminAppChoice: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case none
+    case complication
+    case trioApp
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .none: return LocalizedString("None", comment: "Garmin app choice: none")
+        case .complication: return GarminComplicationApp.displayName
+        case .trioApp: return GarminTrioApp.displayName
+        }
+    }
+
+    public var uuid: UUID? {
+        switch self {
+        case .none: return nil
+        case .complication: return GarminComplicationApp.uuid
+        case .trioApp: return GarminTrioApp.uuid
+        }
+    }
+
+    public var payloadContent: GarminPayloadContent {
+        switch self {
+        case .none: return []
+        case .complication: return GarminComplicationApp.payloadContent
+        case .trioApp: return GarminTrioApp.payloadContent
+        }
+    }
+}
+
 // MARK: - Settings
 
 /// The plugin's settings, saved in its `rawState`.
@@ -480,11 +515,9 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
     /// Lets the command app send carb, override and temp target commands. Off until the
     /// user turns it on.
     public var isCommandControlEnabled: Bool = false
-    /// The Complication app, independent of the chosen watchface and datafields: off
-    /// by default, on to also show the values in any watchface's complications.
-    public var isComplicationEnabled: Bool = false
-    /// The Trio App, independent of the chosen watchface and datafields: off by default.
-    public var isTrioAppEnabled: Bool = false
+    /// The App section's choice, independent of the chosen watchface and datafields:
+    /// none by default.
+    public var appChoice: GarminAppChoice = .none
 
     public init() {}
 
@@ -497,23 +530,29 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         }
     }
 
-    /// What the chosen watchface, datafields, Complication app and Trio App read between
-    /// them. The watchface counts even while Send to Watchface is off, as that is often
-    /// only while the user switches watchfaces on the watch.
+    /// What the chosen watchface, datafields and App choice read between them. The
+    /// watchface counts even while Send to Watchface is off, as that is often only while
+    /// the user switches watchfaces on the watch.
     public var payloadContent: GarminPayloadContent {
         var content = datafields.reduce(watchface.payloadContent) { $0.union($1.payloadContent) }
-        if isComplicationEnabled { content.formUnion(GarminComplicationApp.payloadContent) }
-        if isTrioAppEnabled { content.formUnion(GarminTrioApp.payloadContent) }
+        switch appChoice {
+        case .none: break
+        case .complication: content.formUnion(GarminComplicationApp.payloadContent)
+        case .trioApp: content.formUnion(GarminTrioApp.payloadContent)
+        }
         return content
     }
 
-    /// The watchface, every chosen datafield, the Complication app and the Trio App, each
-    /// if enabled. The watchface counts even while Send to Watchface is off, as for
-    /// `payloadContent`.
+    /// The watchface, every chosen datafield, and the App choice if any. The watchface
+    /// counts even while Send to Watchface is off, as for `payloadContent`.
     public var chosenApps: [GarminChosenApp] {
-        [.watchface(watchface)] + datafields.map { .datafield($0) }
-            + (isComplicationEnabled ? [.complication] : [])
-            + (isTrioAppEnabled ? [.trioApp] : [])
+        let appChosen: [GarminChosenApp]
+        switch appChoice {
+        case .none: appChosen = []
+        case .complication: appChosen = [.complication]
+        case .trioApp: appChosen = [.trioApp]
+        }
+        return [.watchface(watchface)] + datafields.map { .datafield($0) } + appChosen
     }
 
     /// How far back the readings are read for the chosen apps together: as far as the
@@ -568,8 +607,16 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         timeInRangeTarget = value(.timeInRangeTarget, or: defaults.timeInRangeTarget)
         // Missing (saved by an older version) or unreadable: commands stay off.
         isCommandControlEnabled = value(.isCommandControlEnabled, or: false)
-        isComplicationEnabled = savedWatchfaceWasComplication || value(.isComplicationEnabled, or: defaults.isComplicationEnabled)
-        isTrioAppEnabled = value(.isTrioAppEnabled, or: defaults.isTrioAppEnabled)
+        if savedWatchfaceWasComplication {
+            appChoice = .complication
+        } else if value(.isComplicationEnabled, or: false) {
+            // From the brief window the App section had two independent toggles.
+            appChoice = .complication
+        } else if value(.isTrioAppEnabled, or: false) {
+            appChoice = .trioApp
+        } else {
+            appChoice = value(.appChoice, or: defaults.appChoice)
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -588,8 +635,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         try container.encode(timeInRangePeriod, forKey: .timeInRangePeriod)
         try container.encode(timeInRangeTarget, forKey: .timeInRangeTarget)
         try container.encode(isCommandControlEnabled, forKey: .isCommandControlEnabled)
-        try container.encode(isComplicationEnabled, forKey: .isComplicationEnabled)
-        try container.encode(isTrioAppEnabled, forKey: .isTrioAppEnabled)
+        try container.encode(appChoice, forKey: .appChoice)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -606,6 +652,9 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         case timeInRangePeriod
         case timeInRangeTarget
         case isCommandControlEnabled
+        case appChoice
+        /// From the brief window the App section had two independent toggles: read only
+        /// for a settings blob saved then, never written.
         case isComplicationEnabled
         case isTrioAppEnabled
     }

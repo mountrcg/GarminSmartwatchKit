@@ -6,7 +6,7 @@ import Testing
 @Suite("Garmin command app") struct GarminCommandAppTests {
     private func settings(complication: Bool, commands: Bool) -> GarminWatchSettings {
         var settings = GarminWatchSettings()
-        settings.isComplicationEnabled = complication
+        settings.appChoice = complication ? .complication : .none
         settings.isCommandControlEnabled = commands
         return settings
     }

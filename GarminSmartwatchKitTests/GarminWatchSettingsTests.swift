@@ -42,7 +42,7 @@ import Testing
 
         #expect(settings.watchface == .trio, "Falls back to the default, like any other retired choice")
         #expect(settings.isWatchfaceDataEnabled == false, "No new watchface is registered in its place")
-        #expect(settings.isComplicationEnabled, "The Complication app keeps running instead")
+        #expect(settings.appChoice == .complication, "The Complication app keeps running instead")
     }
 
     @Test("An unreadable command setting decodes as off without resetting the others")

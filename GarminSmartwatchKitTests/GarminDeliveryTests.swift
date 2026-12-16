@@ -112,7 +112,7 @@ final class DeliveryRig {
         var settings = GarminWatchSettings()
         settings.watchface = watchface
         settings.isWatchfaceDataEnabled = isWatchfaceDataEnabled
-        settings.isComplicationEnabled = isComplicationEnabled
+        settings.appChoice = isComplicationEnabled ? .complication : .none
         settings.datafields = datafields
         manager.settings = settings
         let all = [deviceA, deviceB]

@@ -185,16 +185,18 @@ struct GarminSettingsView: View {
         }
     }
 
-    /// The Complication app and the Trio-WatchControl app, each independent of the chosen
-    /// watchface and datafields, so either can run alongside them.
+    /// The Complication or WatchControl app, independent of the chosen watchface and
+    /// datafields, so it can run alongside them. Only one at a time: each needs its own
+    /// app slot on the watch.
     private var appSection: some View {
         Section {
-            Toggle(LocalizedString("Complication", comment: "Garmin settings: complication app toggle"), isOn: $model.settings.isComplicationEnabled)
-            Toggle(LocalizedString("Trio-WatchControl", comment: "Garmin settings: Trio-WatchControl app toggle"), isOn: $model.settings.isTrioAppEnabled)
+            Picker(LocalizedString("App", comment: "Garmin settings: app picker"), selection: $model.settings.appChoice) {
+                ForEach(GarminAppChoice.allCases) { Text($0.displayName).tag($0) }
+            }
         } header: {
             Text(LocalizedString("App", comment: "Garmin settings: app section"))
         } footer: {
-            Text(LocalizedString("Complication is a watch app that puts the values in any watchface's complications. Trio-WatchControl isn't in the Connect IQ store: build it from its source and install it yourself. Either can run alongside a chosen watchface or datafield.", comment: "Garmin settings: app section footer"))
+            Text(LocalizedString("Complication puts the values in any watchface's complications. WatchControl isn't in the Connect IQ store: build it from its source and install it yourself. Either runs alongside a chosen watchface or datafield.", comment: "Garmin settings: app section footer"))
         }
     }
 
@@ -267,8 +269,9 @@ struct GarminSettingsView: View {
         for datafield in model.settings.datafields where datafield.payloadContent.contains(.attributes) {
             apps.append(String(format: LocalizedString("%@ (datafield)", comment: "Garmin settings: a datafield in the display footer"), datafield.displayName))
         }
-        if model.settings.isComplicationEnabled, GarminComplicationApp.payloadContent.contains(.attributes) {
-            apps.append(String(format: LocalizedString("%@ (app)", comment: "Garmin settings: an app in the display footer"), GarminComplicationApp.displayName))
+        let appChoice = model.settings.appChoice
+        if appChoice.payloadContent.contains(.attributes) {
+            apps.append(String(format: LocalizedString("%@ (app)", comment: "Garmin settings: an app in the display footer"), appChoice.displayName))
         }
         return apps
     }
