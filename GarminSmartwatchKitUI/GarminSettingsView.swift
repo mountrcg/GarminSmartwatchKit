@@ -185,15 +185,16 @@ struct GarminSettingsView: View {
         }
     }
 
-    /// The Complication app, independent of the chosen watchface and datafields, so it
-    /// can run alongside either.
+    /// The Complication app and the Trio-WatchControl app, each independent of the chosen
+    /// watchface and datafields, so either can run alongside them.
     private var appSection: some View {
         Section {
             Toggle(LocalizedString("Complication", comment: "Garmin settings: complication app toggle"), isOn: $model.settings.isComplicationEnabled)
+            Toggle(LocalizedString("Trio-WatchControl", comment: "Garmin settings: Trio-WatchControl app toggle"), isOn: $model.settings.isTrioAppEnabled)
         } header: {
             Text(LocalizedString("App", comment: "Garmin settings: app section"))
         } footer: {
-            Text(LocalizedString("Complication is a watch app that puts the values in any watchface's complications. It can run alongside a chosen watchface or datafield.", comment: "Garmin settings: app section footer"))
+            Text(LocalizedString("Complication is a watch app that puts the values in any watchface's complications. Trio-WatchControl isn't in the Connect IQ store: build it from its source and install it yourself. Either can run alongside a chosen watchface or datafield.", comment: "Garmin settings: app section footer"))
         }
     }
 

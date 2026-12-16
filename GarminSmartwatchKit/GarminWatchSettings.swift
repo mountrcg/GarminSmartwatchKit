@@ -241,6 +241,34 @@ public enum GarminComplicationApp {
     public static let historySpacing: TimeInterval = 5 * 60
 }
 
+/// Robert Günther's own, richer Connect IQ watch app for Trio: a glance, a graph of the
+/// history and forecast, and commands, in addition to the status every app shows. Not in
+/// the Connect IQ store: build it from mountrcg/GarminSmartwatchApp
+/// (https://github.com/mountrcg/GarminSmartwatchApp) and install it yourself. Its own
+/// "App" toggle, independent of which watchface or datafields are chosen, so it can run
+/// alongside either.
+public enum GarminTrioApp {
+    public static let displayName = LocalizedString("Trio-WatchControl", comment: "Garmin watch app: the Trio app")
+
+    public static let uuid = UUID(uuidString: "fbab5ed8-4aa6-4f53-8fb5-732660aa2e34")
+
+    /// What the app reads beyond the values every app shows: no Primary/Secondary Value,
+    /// as it reads IOB, COB, basal, override and temp target directly.
+    public static let payloadContent: GarminPayloadContent = [.colorScheme, .forecast, .timeInRange]
+
+    /// As `GarminComplicationApp.statusReply`: it asks for a fresh status each time it opens.
+    public static let statusReply: GarminStatusReply = .always
+
+    /// As `GarminDatafield.loopgraph`'s: its graph shows the same 2 h window.
+    public static let historySpan: TimeInterval = 2 * 60 * 60
+
+    /// As `GarminDatafield.loopgraph`'s.
+    public static let maxEntries: Int? = 24
+
+    /// As `GarminWatchface.historySpacing`.
+    public static let historySpacing: TimeInterval = 5 * 60
+}
+
 /// The Connect IQ datafields.
 public enum GarminDatafield: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
     public var id: String { rawValue }
@@ -323,6 +351,7 @@ public enum GarminChosenApp: Equatable, Sendable {
     case watchface(GarminWatchface)
     case datafield(GarminDatafield)
     case complication
+    case trioApp
 
     /// What the app reads beyond the values every app shows.
     public var payloadContent: GarminPayloadContent {
@@ -330,6 +359,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return watchface.payloadContent
         case let .datafield(datafield): return datafield.payloadContent
         case .complication: return GarminComplicationApp.payloadContent
+        case .trioApp: return GarminTrioApp.payloadContent
         }
     }
 
@@ -339,6 +369,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return watchface.statusReply
         case let .datafield(datafield): return datafield.statusReply
         case .complication: return GarminComplicationApp.statusReply
+        case .trioApp: return GarminTrioApp.statusReply
         }
     }
 
@@ -348,6 +379,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return watchface.historySpan
         case let .datafield(datafield): return datafield.historySpan
         case .complication: return GarminComplicationApp.historySpan
+        case .trioApp: return GarminTrioApp.historySpan
         }
     }
 
@@ -357,6 +389,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return watchface.historySpacing
         case let .datafield(datafield): return datafield.historySpacing
         case .complication: return GarminComplicationApp.historySpacing
+        case .trioApp: return GarminTrioApp.historySpacing
         }
     }
 
@@ -366,6 +399,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return watchface.maxEntries
         case let .datafield(datafield): return datafield.maxEntries
         case .complication: return GarminComplicationApp.maxEntries
+        case .trioApp: return GarminTrioApp.maxEntries
         }
     }
 
@@ -375,6 +409,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         case let .watchface(watchface): return "watchface:\(watchface.displayName)"
         case let .datafield(datafield): return "datafield:\(datafield.displayName)"
         case .complication: return "app:\(GarminComplicationApp.displayName)"
+        case .trioApp: return "app:\(GarminTrioApp.displayName)"
         }
     }
 }
@@ -448,6 +483,8 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
     /// The Complication app, independent of the chosen watchface and datafields: off
     /// by default, on to also show the values in any watchface's complications.
     public var isComplicationEnabled: Bool = false
+    /// The Trio App, independent of the chosen watchface and datafields: off by default.
+    public var isTrioAppEnabled: Bool = false
 
     public init() {}
 
@@ -460,19 +497,23 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         }
     }
 
-    /// What the chosen watchface, datafields and Complication app read between them. The
-    /// watchface counts even while Send to Watchface is off, as that is often only while
-    /// the user switches watchfaces on the watch.
+    /// What the chosen watchface, datafields, Complication app and Trio App read between
+    /// them. The watchface counts even while Send to Watchface is off, as that is often
+    /// only while the user switches watchfaces on the watch.
     public var payloadContent: GarminPayloadContent {
         var content = datafields.reduce(watchface.payloadContent) { $0.union($1.payloadContent) }
         if isComplicationEnabled { content.formUnion(GarminComplicationApp.payloadContent) }
+        if isTrioAppEnabled { content.formUnion(GarminTrioApp.payloadContent) }
         return content
     }
 
-    /// The watchface, every chosen datafield, and the Complication app if enabled. The
-    /// watchface counts even while Send to Watchface is off, as for `payloadContent`.
+    /// The watchface, every chosen datafield, the Complication app and the Trio App, each
+    /// if enabled. The watchface counts even while Send to Watchface is off, as for
+    /// `payloadContent`.
     public var chosenApps: [GarminChosenApp] {
-        [.watchface(watchface)] + datafields.map { .datafield($0) } + (isComplicationEnabled ? [.complication] : [])
+        [.watchface(watchface)] + datafields.map { .datafield($0) }
+            + (isComplicationEnabled ? [.complication] : [])
+            + (isTrioAppEnabled ? [.trioApp] : [])
     }
 
     /// How far back the readings are read for the chosen apps together: as far as the
@@ -528,6 +569,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         // Missing (saved by an older version) or unreadable: commands stay off.
         isCommandControlEnabled = value(.isCommandControlEnabled, or: false)
         isComplicationEnabled = savedWatchfaceWasComplication || value(.isComplicationEnabled, or: defaults.isComplicationEnabled)
+        isTrioAppEnabled = value(.isTrioAppEnabled, or: defaults.isTrioAppEnabled)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -547,6 +589,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         try container.encode(timeInRangeTarget, forKey: .timeInRangeTarget)
         try container.encode(isCommandControlEnabled, forKey: .isCommandControlEnabled)
         try container.encode(isComplicationEnabled, forKey: .isComplicationEnabled)
+        try container.encode(isTrioAppEnabled, forKey: .isTrioAppEnabled)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -564,6 +607,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         case timeInRangeTarget
         case isCommandControlEnabled
         case isComplicationEnabled
+        case isTrioAppEnabled
     }
 }
 
