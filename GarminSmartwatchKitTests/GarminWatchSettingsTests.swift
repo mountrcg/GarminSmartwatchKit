@@ -30,9 +30,16 @@ import Testing
         let settings = try decode(json)
 
         #expect(settings.watchface == .complication)
-        #expect(settings.datafields == [.trio])
+        #expect(settings.datafield == .trio)
         #expect(settings.primaryAttributeChoice == .sensRatio)
         #expect(settings.isCommandControlEnabled == false)
+    }
+
+    @Test("Settings saved while more than one datafield could be chosen keep the first")
+    func previousMultipleDatafieldsKeepsFirst() throws {
+        let settings = try decode(#"{"watchface": "trio", "datafields": ["none", "loopgraph", "trio"]}"#)
+
+        #expect(settings.datafield == .loopgraph)
     }
 
     @Test("An unreadable command setting decodes as off without resetting the others")
@@ -47,7 +54,7 @@ import Testing
     func roundTrip() throws {
         var settings = GarminWatchSettings()
         settings.watchface = .swissalpine
-        settings.datafields = [.loopgraph, .trio]
+        settings.datafield = .loopgraph
         settings.isCommandControlEnabled = true
 
         let decoded = try JSONDecoder().decode(GarminWatchSettings.self, from: JSONEncoder().encode(settings))
