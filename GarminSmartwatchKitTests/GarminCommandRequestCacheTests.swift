@@ -143,7 +143,9 @@ import Testing
 
     // MARK: - Across relaunches
 
-    @Test("A completed insulin request replays its result from a new cache on the same store") func testInsulinResultSurvivesRelaunch() async throws {
+    @Test(
+        "A completed insulin request replays its result from a new cache on the same store"
+    ) func testInsulinResultSurvivesRelaunch() async throws {
         let store = GarminCommandMemoryStore()
         let key = key()
         let delivered = GarminWatchCommandResult.success(.genericSuccess, "Bolus started.")

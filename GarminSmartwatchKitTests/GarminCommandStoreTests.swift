@@ -15,7 +15,11 @@ import Testing
         try await body(defaults)
     }
 
-    private func stored(_ command: GarminWatchCommand, at date: Date, result: GarminWatchCommandResult? = nil) -> GarminStoredInsulinRequest {
+    private func stored(
+        _ command: GarminWatchCommand,
+        at date: Date,
+        result: GarminWatchCommandResult? = nil
+    ) -> GarminStoredInsulinRequest {
         GarminStoredInsulinRequest(appUUID: UUID(), requestID: UUID(), admittedAt: date, command: command, result: result)!
     }
 
@@ -30,7 +34,11 @@ import Testing
         await withDefaults { defaults in
             let clock = GarminTestClock(start)
             let first = GarminCommandDefaultsStore(defaults: defaults, now: { clock.now })
-            let meal = stored(.mealBolus(carbs: 30, bolus: Decimal(string: "2.35")!), at: start, result: .success(.genericSuccess, "ok"))
+            let meal = stored(
+                .mealBolus(carbs: 30, bolus: Decimal(string: "2.35")!),
+                at: start,
+                result: .success(.genericSuccess, "ok")
+            )
             let bolus = stored(.bolus(1), at: start)
             first.setLastBolusEnactment(start)
             first.saveInsulinRequest(meal)
@@ -142,7 +150,13 @@ import Testing
     }
 
     @Test("Only insulin commands can be stored") func onlyInsulin() {
-        for command in [GarminWatchCommand.carbs(10), .cancelOverride, .activateOverride(name: "x"), .activateTempTarget(name: "x"), .cancelTempTarget] {
+        for command in [
+            GarminWatchCommand.carbs(10),
+            .cancelOverride,
+            .activateOverride(name: "x"),
+            .activateTempTarget(name: "x"),
+            .cancelTempTarget
+        ] {
             #expect(GarminStoredInsulinRequest(appUUID: UUID(), requestID: UUID(), admittedAt: start, command: command) == nil)
         }
     }

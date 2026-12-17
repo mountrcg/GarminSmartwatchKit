@@ -1,11 +1,3 @@
-//
-//  GarminCommandEnvelope.swift
-//  GarminSmartwatchKit
-//
-//  From mountrcg/Tai's GarminCommandRouter (MIT).
-//  https://github.com/mountrcg/Tai
-//
-
 import Foundation
 
 /// The keys of Trio's Garmin v1 messages.

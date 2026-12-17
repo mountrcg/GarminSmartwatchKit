@@ -52,11 +52,17 @@ private final class LogCapture {
         logs: LogCapture = LogCapture()
     ) async -> GarminCommandRouter.Outcome {
         let router = GarminCommandRouter(processor: processor, log: logs.record)
-        return await router.route(message, from: appUUID, on: watchID, isRegistered: registered, isCommandApp: isCommandApp, appName: "test")
+        return await router.route(
+            message,
+            from: appUUID,
+            on: watchID,
+            isRegistered: registered,
+            isCommandApp: isCommandApp,
+            appName: "test"
+        )
     }
 
-    @Test("Status requests refresh the watch state and send no reply")
-    func statusRouting() async {
+    @Test("Status requests refresh the watch state and send no reply")  func statusRouting() async {
         let messages: [Any] = ["status", ["v": 1, "req": "status"] as [String: Any]]
         for message in messages {
             let processor = SpyProcessor()
@@ -68,8 +74,7 @@ private final class LogCapture {
         }
     }
 
-    @Test("Unregistered apps are ignored without executing or answering")
-    func unregisteredApp() async {
+    @Test("Unregistered apps are ignored without executing or answering")  func unregisteredApp() async {
         let processor = SpyProcessor()
         let messages: [Any] = [
             envelope(command: "carbs", payload: ["carbs": 10]),
@@ -87,8 +92,7 @@ private final class LogCapture {
         #expect(processor.presetsRequested == 0)
     }
 
-    @Test("An unregistered command app's command reaches the processor and is answered")
-    func unregisteredCommandApp() async throws {
+    @Test("An unregistered command app's command reaches the processor and is answered")  func unregisteredCommandApp() async throws {
         let processor = SpyProcessor()
         processor.result = .failure("Commands are handled by another watch app.")
 
@@ -108,8 +112,7 @@ private final class LogCapture {
         #expect(processor.processed.first?.command == .carbs(10))
     }
 
-    @Test("An unregistered command app gets nothing but its commands through")
-    func unregisteredCommandAppOtherMessages() async {
+    @Test("An unregistered command app gets nothing but its commands through")  func unregisteredCommandAppOtherMessages() async {
         let processor = SpyProcessor()
         let messages: [Any] = [
             "status",
@@ -131,8 +134,7 @@ private final class LogCapture {
         #expect(processor.processed.isEmpty)
     }
 
-    @Test("An unregistered app that is not the command app is ignored, commands included")
-    func unregisteredNonCommandApp() async {
+    @Test("An unregistered app that is not the command app is ignored, commands included")  func unregisteredNonCommandApp() async {
         let processor = SpyProcessor()
         let messages: [Any] = [
             envelope(command: "carbs", payload: ["carbs": 10]),
@@ -150,20 +152,19 @@ private final class LogCapture {
         #expect(processor.presetsRequested == 0)
     }
 
-    @Test("A command refused for an unregistered command app pushes no presets")
-    func unregisteredCommandAppRefusalPushesNothing() async {
+    @Test("A command refused for an unregistered command app pushes no presets")  func unregisteredCommandAppRefusalPushesNothing() async {
         let processor = SpyProcessor()
         processor.result = .failure("Commands are handled by another watch app.")
         let outcome = await route(
-            envelope(command: "activateOverride", payload: ["name": "Sport"]), via: processor, registered: false, isCommandApp: true
+            envelope(command: "activateOverride", payload: ["name": "Sport"]), via: processor, registered: false,
+            isCommandApp: true
         )
         #expect(outcome.pushesPresets == false)
         #expect(outcome.reply?["acknowledged"] as? Bool == false)
         #expect(processor.processed.count == 1)
     }
 
-    @Test("A preset request gets a targeted presets reply and no refresh")
-    func presetsReply() async throws {
+    @Test("A preset request gets a targeted presets reply and no refresh")  func presetsReply() async throws {
         let processor = SpyProcessor()
         processor.presetsResult = GarminWatchCommandPresets(
             overridePresets: [GarminWatchPreset(name: "Sport", isEnabled: true)],
@@ -193,8 +194,7 @@ private final class LogCapture {
         #expect(processor.processed.isEmpty)
     }
 
-    @Test("A command is processed once and answered with the v1 ack carrying its request ID")
-    func commandAck() async throws {
+    @Test("A command is processed once and answered with the v1 ack carrying its request ID")  func commandAck() async throws {
         let processor = SpyProcessor()
 
         let outcome = await route(envelope(command: "carbs", payload: ["carbs": 10]), via: processor)
@@ -214,8 +214,7 @@ private final class LogCapture {
         #expect(processor.processed.first?.date == Date(timeIntervalSince1970: 1_800_000_000.123))
     }
 
-    @Test("The processor's failure is relayed as a failed ack")
-    func failureAck() async {
+    @Test("The processor's failure is relayed as a failed ack")  func failureAck() async {
         let processor = SpyProcessor()
         processor.result = .failure("Watch commands are off. Turn them on in the Garmin settings on the phone.")
 
@@ -223,12 +222,14 @@ private final class LogCapture {
 
         #expect(outcome.reply?["acknowledged"] as? Bool == false)
         #expect(outcome.reply?["ackCode"] as? String == "failure")
-        #expect(outcome.reply?["message"] as? String == "Watch commands are off. Turn them on in the Garmin settings on the phone.")
+        #expect(
+            outcome
+                .reply?["message"] as? String == "Watch commands are off. Turn them on in the Garmin settings on the phone."
+        )
         #expect(outcome.pushesPresets == false)
     }
 
-    @Test("Only acknowledged preset commands push the preset list")
-    func presetPushRules() async {
+    @Test("Only acknowledged preset commands push the preset list")  func presetPushRules() async {
         let processor = SpyProcessor()
 
         processor.result = .success(.overrideStarted, "Override started.")
@@ -244,7 +245,10 @@ private final class LogCapture {
         #expect(await route(envelope(command: "cancelTempTarget", payload: [:]), via: processor).pushesPresets)
 
         processor.result = .failure("Override preset not found.")
-        #expect(await route(envelope(command: "activateOverride", payload: ["name": "Sport"]), via: processor).pushesPresets == false)
+        #expect(
+            await route(envelope(command: "activateOverride", payload: ["name": "Sport"]), via: processor)
+                .pushesPresets == false
+        )
 
         processor.result = .success(.carbsLogged, "Carbs logged.")
         #expect(await route(envelope(command: "carbs", payload: ["carbs": 10]), via: processor).pushesPresets == false)
@@ -257,8 +261,7 @@ private final class LogCapture {
         #expect(await route(meal, via: processor).pushesPresets == false)
     }
 
-    @Test("Invalid commands are answered only when they name a request ID")
-    func invalidReplies() async throws {
+    @Test("Invalid commands are answered only when they name a request ID")  func invalidReplies() async throws {
         let processor = SpyProcessor()
 
         let named = await route(envelope(command: "carbs", payload: ["carbs": "ten"]), via: processor)
@@ -280,8 +283,7 @@ private final class LogCapture {
         #expect(processor.processed.isEmpty)
     }
 
-    @Test("Logs name the message but never carry payload amounts")
-    func logsHoldNoAmounts() async {
+    @Test("Logs name the message but never carry payload amounts")  func logsHoldNoAmounts() async {
         let processor = SpyProcessor()
         let logs = LogCapture()
         let messages: [[String: Any]] = [
@@ -312,8 +314,7 @@ private final class LogCapture {
         }
     }
 
-    @Test("A log line for an unregistered app names the app")
-    func unregisteredLogNamesApp() async {
+    @Test("A log line for an unregistered app names the app")  func unregisteredLogNamesApp() async {
         let logs = LogCapture()
         _ = await route("status", via: SpyProcessor(), registered: false, logs: logs)
 

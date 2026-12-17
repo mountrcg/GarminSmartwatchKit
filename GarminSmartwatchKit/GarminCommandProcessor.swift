@@ -1,11 +1,3 @@
-//
-//  GarminCommandProcessor.swift
-//  GarminSmartwatchKit
-//
-//  From mountrcg/Tai's WatchCommandProcessor (MIT).
-//  https://github.com/mountrcg/Tai
-//
-
 import Foundation
 import LoopKit
 
@@ -194,7 +186,11 @@ final class GarminCommandAuthorization: @unchecked Sendable {
         return GarminWatchCommandPresets(
             overridePresets: overridePresets,
             tempTargetPresets: tempTargetPresets,
-            activeOverride: unlisted(activeOverride, in: overridePresets, fallback: GarminRunningName.override(hostName: GarminSmartwatchManager.hostName)),
+            activeOverride: unlisted(
+                activeOverride,
+                in: overridePresets,
+                fallback: GarminRunningName.override(hostName: GarminSmartwatchManager.hostName)
+            ),
             activeTempTarget: unlisted(activeTempTarget, in: tempTargetPresets, fallback: GarminRunningName.tempTarget),
             capabilities: GarminWatchCommandCapabilities(
                 isCommandControlEnabled: settings.isCommandControlEnabled,
@@ -276,7 +272,10 @@ final class GarminCommandAuthorization: @unchecked Sendable {
     }
 
     /// Refuses every watch but the command watch, and all of them while none is picked.
-    private func watchRejection(for request: GarminWatchCommandRequest, settings: GarminWatchSettings) -> GarminWatchCommandResult? {
+    private func watchRejection(
+        for request: GarminWatchCommandRequest,
+        settings: GarminWatchSettings
+    ) -> GarminWatchCommandResult? {
         let name = request.command.name
         guard let commandWatchID = settings.commandWatchID else {
             log("Garmin: \(name) rejected - no command watch picked")
@@ -332,7 +331,11 @@ final class GarminCommandAuthorization: @unchecked Sendable {
 
     // MARK: - Adjustments
 
-    private func activateOverride(named name: String, request: GarminWatchCommandRequest, grant: UInt64) async -> GarminWatchCommandResult {
+    private func activateOverride(
+        named name: String,
+        request: GarminWatchCommandRequest,
+        grant: UInt64
+    ) async -> GarminWatchCommandResult {
         guard let host else { return .failure(GarminCommandMessage.commandsDisabled) }
         guard let preset = await Self.uniquePreset(named: name, in: host.overridePresets()) else {
             log("Garmin: override preset missing or ambiguous")
@@ -341,7 +344,11 @@ final class GarminCommandAuthorization: @unchecked Sendable {
         return await enact(.startOverride, presetID: preset.id, request: request, grant: grant)
     }
 
-    private func activateTempTarget(named name: String, request: GarminWatchCommandRequest, grant: UInt64) async -> GarminWatchCommandResult {
+    private func activateTempTarget(
+        named name: String,
+        request: GarminWatchCommandRequest,
+        grant: UInt64
+    ) async -> GarminWatchCommandResult {
         guard let host else { return .failure(GarminCommandMessage.commandsDisabled) }
         guard let presets = await host.tempTargetPresets() else {
             log("Garmin: activateTempTarget rejected - host has no temp targets")
@@ -364,7 +371,12 @@ final class GarminCommandAuthorization: @unchecked Sendable {
     }
 
     /// Starts or ends an override or temp target; the host treats ending one when none runs as success.
-    private func enact(_ action: Action, presetID: String?, request: GarminWatchCommandRequest, grant: UInt64) async -> GarminWatchCommandResult {
+    private func enact(
+        _ action: Action,
+        presetID: String?,
+        request: GarminWatchCommandRequest,
+        grant: UInt64
+    ) async -> GarminWatchCommandResult {
         switch finalCheck(for: request, grant: grant) {
         case let .closed(result):
             return result
@@ -447,8 +459,10 @@ final class GarminCommandAuthorization: @unchecked Sendable {
             return action == .carbs ? GarminCommandMessage.carbsAboveMaximum : Self.fallbackMessage(for: action)
         case .unknownPreset:
             switch action {
-            case .startOverride, .stopOverride: return GarminCommandMessage.overrideNotFound
-            case .startTempTarget, .stopTempTarget: return GarminCommandMessage.tempTargetNotFound
+            case .startOverride,
+                 .stopOverride: return GarminCommandMessage.overrideNotFound
+            case .startTempTarget,
+                 .stopTempTarget: return GarminCommandMessage.tempTargetNotFound
             case .carbs: return Self.fallbackMessage(for: action)
             }
         // Only about boluses, which are never asked for.
@@ -501,39 +515,112 @@ private enum GarminCommandMessage {
     // Shown on a small watch screen. Never amounts.
 
     static var interrupted: String {
-        String(format: LocalizedString("%1$@ restarted while this request was running. Check carbs and pump history before repeating.", comment: "Garmin watch ack: the command may have run before the app restarted (1: app name)"), GarminSmartwatchManager.hostName)
+        String(
+            format: LocalizedString(
+                "%1$@ restarted while this request was running. Check carbs and pump history before repeating.",
+                comment: "Garmin watch ack: the command may have run before the app restarted (1: app name)"
+            ),
+            GarminSmartwatchManager.hostName
+        )
     }
-    static var inProgress: String { LocalizedString("Request is already in progress.", comment: "Garmin watch ack: duplicate of a running request") }
-    static var requestIDReused: String { LocalizedString("This request was already used. Nothing was done.", comment: "Garmin watch ack: request ID reused for another command") }
-    static var tooManyRequests: String { LocalizedString("Too many requests in progress. Try again.", comment: "Garmin watch ack: request cache full") }
-    static var expired: String { LocalizedString("Command expired. Nothing was done. Try again.", comment: "Garmin watch ack: command too old") }
-    static var clockAhead: String { LocalizedString("The watch's clock is ahead of the phone's. Nothing was done.", comment: "Garmin watch ack: command dated ahead of the phone") }
-    static var settingsChanged: String { LocalizedString("Command settings changed on the phone. Nothing was done.", comment: "Garmin watch ack: a command switch changed while the command waited") }
-    static var commandsDisabled: String { LocalizedString("Watch commands are off. Turn them on in the Garmin settings on the phone.", comment: "Garmin watch ack: commands switch off") }
-    static var notCommandApp: String { LocalizedString("Commands are handled by another watch app.", comment: "Garmin watch ack: sent by an app that isn't the command app") }
-    static var notCommandWatch: String { LocalizedString("Commands are handled by another watch.", comment: "Garmin watch ack: sent by a watch that isn't the command watch") }
-    static var noCommandApp: String { LocalizedString("No watch app is chosen for commands. Choose one in the Garmin settings on the phone.", comment: "Garmin watch ack: Watch App is None") }
-    static var noCommandWatch: String { LocalizedString("No watch is picked for commands. Pick one in the Garmin settings on the phone.", comment: "Garmin watch ack: several watches and none picked to send commands") }
-    static var notAllowed: String { LocalizedString("Not allowed from the watch. Nothing was done.", comment: "Garmin watch ack: the host refused the action") }
 
-    static var bolusUnsupported: String { LocalizedString("Boluses from the watch aren't supported. No bolus was delivered.", comment: "Garmin watch ack: bolus or meal bolus refused") }
+    static var inProgress: String {
+        LocalizedString("Request is already in progress.", comment: "Garmin watch ack: duplicate of a running request") }
 
-    static var invalidCarbs: String { LocalizedString("Invalid carbs amount. Nothing was logged.", comment: "Garmin watch ack: carbs amount not positive") }
-    static var carbsAboveMaximum: String { LocalizedString("Carbs are above the maximum carb entry. Nothing was logged.", comment: "Garmin watch ack: carbs over the host's maximum") }
+    static var requestIDReused: String { LocalizedString(
+        "This request was already used. Nothing was done.",
+        comment: "Garmin watch ack: request ID reused for another command"
+    ) }
+    static var tooManyRequests: String {
+        LocalizedString("Too many requests in progress. Try again.", comment: "Garmin watch ack: request cache full") }
+
+    static var expired: String {
+        LocalizedString("Command expired. Nothing was done. Try again.", comment: "Garmin watch ack: command too old") }
+
+    static var clockAhead: String { LocalizedString(
+        "The watch's clock is ahead of the phone's. Nothing was done.",
+        comment: "Garmin watch ack: command dated ahead of the phone"
+    ) }
+    static var settingsChanged: String { LocalizedString(
+        "Command settings changed on the phone. Nothing was done.",
+        comment: "Garmin watch ack: a command switch changed while the command waited"
+    ) }
+    static var commandsDisabled: String { LocalizedString(
+        "Watch commands are off. Turn them on in the Garmin settings on the phone.",
+        comment: "Garmin watch ack: commands switch off"
+    ) }
+    static var notCommandApp: String { LocalizedString(
+        "Commands are handled by another watch app.",
+        comment: "Garmin watch ack: sent by an app that isn't the command app"
+    ) }
+    static var notCommandWatch: String { LocalizedString(
+        "Commands are handled by another watch.",
+        comment: "Garmin watch ack: sent by a watch that isn't the command watch"
+    ) }
+    static var noCommandApp: String { LocalizedString(
+        "No watch app is chosen for commands. Choose one in the Garmin settings on the phone.",
+        comment: "Garmin watch ack: Watch App is None"
+    ) }
+    static var noCommandWatch: String { LocalizedString(
+        "No watch is picked for commands. Pick one in the Garmin settings on the phone.",
+        comment: "Garmin watch ack: several watches and none picked to send commands"
+    ) }
+    static var notAllowed: String {
+        LocalizedString(
+            "Not allowed from the watch. Nothing was done.",
+            comment: "Garmin watch ack: the host refused the action"
+        ) }
+
+    static var bolusUnsupported: String { LocalizedString(
+        "Boluses from the watch aren't supported. No bolus was delivered.",
+        comment: "Garmin watch ack: bolus or meal bolus refused"
+    ) }
+
+    static var invalidCarbs: String {
+        LocalizedString("Invalid carbs amount. Nothing was logged.", comment: "Garmin watch ack: carbs amount not positive") }
+
+    static var carbsAboveMaximum: String { LocalizedString(
+        "Carbs are above the maximum carb entry. Nothing was logged.",
+        comment: "Garmin watch ack: carbs over the host's maximum"
+    ) }
     static var carbsLogged: String { LocalizedString("Carbs logged.", comment: "Garmin watch ack: carbs added") }
     static var carbsFailed: String { LocalizedString("Couldn't log carbs.", comment: "Garmin watch ack: carb entry failed") }
 
-    static var overrideNotFound: String { LocalizedString("Override preset not found.", comment: "Garmin watch ack: no unique override preset with that name") }
+    static var overrideNotFound: String {
+        LocalizedString("Override preset not found.", comment: "Garmin watch ack: no unique override preset with that name") }
+
     static var overrideStarted: String { LocalizedString("Override started.", comment: "Garmin watch ack: override started") }
     static var overrideStopped: String { LocalizedString("Override stopped.", comment: "Garmin watch ack: override stopped") }
-    static var overrideStartFailed: String { LocalizedString("Couldn't start override.", comment: "Garmin watch ack: override start failed") }
-    static var overrideStopFailed: String { LocalizedString("Couldn't stop override.", comment: "Garmin watch ack: override stop failed") }
-    static var tempTargetsUnavailable: String { String(format: LocalizedString("%1$@ has no temp targets.", comment: "Garmin watch ack: host without temp targets (1: app name)"), GarminSmartwatchManager.hostName) }
-    static var tempTargetNotFound: String { LocalizedString("Temp target preset not found.", comment: "Garmin watch ack: no unique temp target preset with that name") }
-    static var tempTargetStarted: String { LocalizedString("Temp target started.", comment: "Garmin watch ack: temp target started") }
-    static var tempTargetStopped: String { LocalizedString("Temp target stopped.", comment: "Garmin watch ack: temp target stopped") }
-    static var tempTargetStartFailed: String { LocalizedString("Couldn't start temp target.", comment: "Garmin watch ack: temp target start failed") }
-    static var tempTargetStopFailed: String { LocalizedString("Couldn't stop temp target.", comment: "Garmin watch ack: temp target stop failed") }
+    static var overrideStartFailed: String {
+        LocalizedString("Couldn't start override.", comment: "Garmin watch ack: override start failed") }
+
+    static var overrideStopFailed: String {
+        LocalizedString("Couldn't stop override.", comment: "Garmin watch ack: override stop failed") }
+
+    static var tempTargetsUnavailable: String { String(
+        format: LocalizedString(
+            "%1$@ has no temp targets.",
+            comment: "Garmin watch ack: host without temp targets (1: app name)"
+        ),
+        GarminSmartwatchManager.hostName
+    ) }
+    static var tempTargetNotFound: String {
+        LocalizedString(
+            "Temp target preset not found.",
+            comment: "Garmin watch ack: no unique temp target preset with that name"
+        ) }
+
+    static var tempTargetStarted: String {
+        LocalizedString("Temp target started.", comment: "Garmin watch ack: temp target started") }
+
+    static var tempTargetStopped: String {
+        LocalizedString("Temp target stopped.", comment: "Garmin watch ack: temp target stopped") }
+
+    static var tempTargetStartFailed: String {
+        LocalizedString("Couldn't start temp target.", comment: "Garmin watch ack: temp target start failed") }
+
+    static var tempTargetStopFailed: String {
+        LocalizedString("Couldn't stop temp target.", comment: "Garmin watch ack: temp target stop failed") }
 }
 
 /// The name the watch shows for a running override or temp target.
@@ -558,5 +645,6 @@ enum GarminRunningName {
             : LocalizedString("Override", comment: "Garmin watch: a running override without a name")
     }
 
-    static var tempTarget: String { LocalizedString("Temp target", comment: "Garmin watch: a running temp target without a name") }
+    static var tempTarget: String { LocalizedString("Temp target", comment: "Garmin watch: a running temp target without a name")
+    }
 }

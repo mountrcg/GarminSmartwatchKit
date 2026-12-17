@@ -16,8 +16,7 @@ import Testing
 
     // MARK: - Callbacks off the main thread
 
-    @Test("A device status from a background queue settles on main and gates sends")
-    func statusFromBackground() async {
+    @Test("A device status from a background queue settles on main and gates sends")  func statusFromBackground() async {
         let rig = DeliveryRig()
         nonisolated(unsafe) let manager = rig.manager
         nonisolated(unsafe) let device = rig.deviceA
@@ -36,8 +35,7 @@ import Testing
         #expect(rig.spy.offMainSends == 0)
     }
 
-    @Test("Characteristics discovered from a background queue flush the owed state on main")
-    func characteristicsFromBackground() async {
+    @Test("Characteristics discovered from a background queue flush the owed state on main")  func characteristicsFromBackground() async {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.broadcast(120)
@@ -53,8 +51,9 @@ import Testing
         #expect(rig.spy.offMainSends == 0)
     }
 
-    @Test("A message from a background queue clears the absent mark and delivers what is owed, on main")
-    func messageFromBackground() async {
+    @Test(
+        "A message from a background queue clears the absent mark and delivers what is owed, on main"
+    )  func messageFromBackground() async {
         let rig = DeliveryRig()
         let key = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
@@ -75,8 +74,7 @@ import Testing
 
     // MARK: - Deletion
 
-    @Test("Deleting clears the delivery state")
-    func deleteClearsState() async {
+    @Test("Deleting clears the delivery state")  func deleteClearsState() async {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceB.uuid)
@@ -93,8 +91,7 @@ import Testing
         #expect(rig.manager.lastSentDataHashes.isEmpty)
     }
 
-    @Test("A resend still waiting for its delay is not sent after deletion")
-    func noRetryAfterDelete() async {
+    @Test("A resend still waiting for its delay is not sent after deletion")  func noRetryAfterDelete() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.manager.sendRetryDelay = 0.2
         rig.spy.script([.failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
@@ -107,8 +104,7 @@ import Testing
         #expect(rig.spy.sent.count == 1, "The pending resend was dropped")
     }
 
-    @Test("A send completing after deletion does not flush what its app was owed")
-    func noOwedFlushAfterDelete() async {
+    @Test("A send completing after deletion does not flush what its app was owed")  func noOwedFlushAfterDelete() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.spy.holdsCompletions = true
         rig.broadcast(120)
@@ -128,8 +124,7 @@ import Testing
         #expect(rig.manager.lastSentDataHashes.isEmpty)
     }
 
-    @Test("After deletion, broadcasts, reconnects and messages send nothing")
-    func nothingSentAfterDelete() async {
+    @Test("After deletion, broadcasts, reconnects and messages send nothing")  func nothingSentAfterDelete() async {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.broadcast(120)

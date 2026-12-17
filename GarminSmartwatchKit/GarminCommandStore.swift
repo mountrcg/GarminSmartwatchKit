@@ -1,10 +1,3 @@
-//
-//  GarminCommandStore.swift
-//  GarminSmartwatchKit
-//
-//  Copyright © 2026 LoopKit Authors. All rights reserved.
-//
-
 import Foundation
 
 /// The insulin-command safety state that outlives the app: when a watch bolus was last handed to
@@ -52,7 +45,13 @@ struct GarminStoredInsulinRequest: Codable, Equatable, Sendable {
     var result: Result?
 
     /// `nil` for a command that isn't insulin.
-    init?(appUUID: UUID, requestID: UUID, admittedAt: Date, command: GarminWatchCommand, result: GarminWatchCommandResult? = nil) {
+    init?(
+        appUUID: UUID,
+        requestID: UUID,
+        admittedAt: Date,
+        command: GarminWatchCommand,
+        result: GarminWatchCommandResult? = nil
+    ) {
         switch command {
         case let .bolus(units):
             bolus = units

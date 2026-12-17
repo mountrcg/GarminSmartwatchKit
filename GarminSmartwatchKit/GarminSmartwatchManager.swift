@@ -1,10 +1,3 @@
-//
-//  GarminSmartwatchManager.swift
-//  GarminSmartwatchKit
-//
-//  From Trio's GarminManager (Trio contributors, MIT), as a SmartwatchManager plugin.
-//
-
 import Combine
 import ConnectIQ
 import Foundation
@@ -199,7 +192,7 @@ public final class GarminSmartwatchManager: NSObject {
         }
         didSet {
             guard settings != oldValue else { return }
-            settings.settleCommandWatch(after: oldValue, watches: devices.compactMap { $0.uuid })
+            settings.settleCommandWatch(after: oldValue, watches: devices.compactMap(\.uuid))
             settingsDidChange(from: oldValue)
             stateDidChange.send()
             smartwatchManagerDelegate?.smartwatchManagerDidUpdateState(self)
@@ -212,7 +205,7 @@ public final class GarminSmartwatchManager: NSObject {
         willSet {
             // First, so a watch being removed can't send commands any more.
             var kept = settings
-            kept.clearCommandWatch(unlessIn: newValue.compactMap { $0.uuid })
+            kept.clearCommandWatch(unlessIn: newValue.compactMap(\.uuid))
             if kept != settings { settings = kept }
         }
         didSet {
@@ -224,7 +217,7 @@ public final class GarminSmartwatchManager: NSObject {
 
     // MARK: - Initialization
 
-    public override init() {
+    override public init() {
         var initial = GarminWatchSettings()
         initial.watchApp = initial.watchApp.fitting(GarminSmartwatchManager.host)
         settings = initial
@@ -286,7 +279,13 @@ public final class GarminSmartwatchManager: NSObject {
 
     /// The host's device log.
     private func log(type: DeviceLogEntryType = .connection, _ message: String) {
-        smartwatchManagerDelegate?.deviceManager(self, logEventForDeviceIdentifier: nil, type: type, message: message, completion: nil)
+        smartwatchManagerDelegate?.deviceManager(
+            self,
+            logEventForDeviceIdentifier: nil,
+            type: type,
+            message: message,
+            completion: nil
+        )
     }
 
     // MARK: - Settings Helpers
@@ -330,7 +329,7 @@ public final class GarminSmartwatchManager: NSObject {
     // MARK: - Updates
 
     /// Prepares the watch state from the latest host data and sends it to the debounce subject.
-    private func triggerWatchStateUpdate(triggeredBy trigger: String) {
+    private func triggerWatchStateUpdate(triggeredBy _: String) {
         guard !isDeleted, !devices.isEmpty, let data = watchStateData() else { return }
         watchStateSubject.send(data)
     }
@@ -416,12 +415,12 @@ public final class GarminSmartwatchManager: NSObject {
 
             // The datafield, whether or not the watchface gets data
             if let datafieldUUID = currentDatafield.datafieldUUID,
-               let datafieldApp = IQApp(uuid: datafieldUUID, store: UUID(), device: device) {
+               let datafieldApp = IQApp(uuid: datafieldUUID, store: UUID(), device: device)
+            {
                 log("Registered Garmin \(appDetailedName(for: datafieldUUID))")
                 watchApps.append(datafieldApp)
                 connectIQClient?.registerApp(datafieldApp, delegate: self)
             }
-
         }
         let registeredKeys = Set(watchApps.compactMap(deliveryKey(for:)))
         owedDeliveries = owedDeliveries.filter { registeredKeys.contains($0.key) }
@@ -439,9 +438,9 @@ public final class GarminSmartwatchManager: NSObject {
             private let _friendlyName: String
             private let _modelName: String
 
-            public override var uuid: UUID { _uuid }
-            public override var friendlyName: String { _friendlyName }
-            public override var modelName: String { _modelName }
+            override public var uuid: UUID { _uuid }
+            override public var friendlyName: String { _friendlyName }
+            override public var modelName: String { _modelName }
             public var status: IQDeviceStatus { .connected }
 
             public init(uuid: UUID, friendlyName: String, modelName: String) {
@@ -819,18 +818,18 @@ public final class GarminSmartwatchManager: NSObject {
         }
     }
 
-    /// Another phone app may have told Complication or WatchControls to stand down, which freezes its
-    /// glucose, and the plugin can't know. So the one that gets data is woken once per launch on every
-    /// watch, even when it may not send commands. Trio App and Loop App never stand down.
+    /// Another phone app may have told Complication to stand down, which freezes its glucose, and
+    /// the plugin can't know. So the one that gets data is woken once per launch on every watch,
+    /// even when it may not send commands. Trio App and Loop App never stand down.
     private func wakeCommandApps() {
         guard !isDeleted else { return }
         for app in watchApps {
-            guard let commandApp = [GarminCommandApp.complication, .watchControls].first(where: { $0.appUUID == app.uuid }),
+            guard GarminCommandApp.complication.appUUID == app.uuid,
                   let key = deliveryKey(for: app), let device = app.device,
                   !wokenCommandApps.contains(key), !absentApps.contains(key), !disconnectedDevices.contains(device.uuid)
             else { continue }
             wokenCommandApps.insert(key)
-            let notice = GarminCommandEnvelope.wakeUpNotice(commandApp: commandApp)
+            let notice = GarminCommandEnvelope.wakeUpNotice(commandApp: .complication)
             connectIQClient?.send(notice, to: app) { [weak self] result in
                 guard result != .success else { return }
                 // The next state tries again.
@@ -868,7 +867,10 @@ extension GarminSmartwatchManager: IQUIOverrideDelegate, IQDeviceEventDelegate, 
     static func connectMobileMissingAlertContent() -> Alert {
         let content = Alert.Content(
             title: LocalizedString("Garmin Connect isn't installed", comment: "Garmin alert title: Garmin Connect missing"),
-            body: LocalizedString("Install Garmin Connect from the App Store to choose Garmin watches and send them glucose.", comment: "Garmin alert body: Garmin Connect missing"),
+            body: LocalizedString(
+                "Install Garmin Connect from the App Store to choose Garmin watches and send them glucose.",
+                comment: "Garmin alert body: Garmin Connect missing"
+            ),
             acknowledgeActionButtonLabel: LocalizedString("OK", comment: "Garmin alert acknowledge button")
         )
         return Alert(
@@ -1066,8 +1068,7 @@ extension GarminSmartwatchManager: SmartwatchManager {
     public var inSignalLoss: Bool { false }
     public var isInoperable: Bool { false }
 
-    @MainActor
-    public func hostDataDidChange(_ changes: SmartwatchHostDataChange) {
+    @MainActor  public func hostDataDidChange(_ changes: SmartwatchHostDataChange) {
         // The watch shows glucose, loop output, basal, sensitivity, target and the display unit.
         guard !isDeleted, !changes.isDisjoint(with: [.glucose, .loop, .presets, .settings]),
               let delegate = smartwatchManagerDelegate
@@ -1098,8 +1099,7 @@ extension GarminSmartwatchManager: SmartwatchManager {
 
     /// Device log only, to check the cone sent against the host's forecasts: only while a
     /// registered watch app reads the forecast, so it is logged only when it is sent.
-    @MainActor
-    private func logForecast(_ curves: [[PredictedGlucoseValue]]) {
+    @MainActor  private func logForecast(_ curves: [[PredictedGlucoseValue]]) {
         guard watchApps.contains(where: { payloadContent(for: $0).contains(.forecast) }) else {
             loggedForecast = []
             return
@@ -1134,8 +1134,7 @@ extension GarminSmartwatchManager: SmartwatchManager {
     }
 
     /// Garmin Connect's device-selection callback.
-    @MainActor
-    public func hostDidReceiveURL(_ url: URL) -> Bool {
+    @MainActor  public func hostDidReceiveURL(_ url: URL) -> Bool {
         guard URLComponents(url: url, resolvingAgainstBaseURL: false)?.host == "device-select-resp" else { return false }
         parseDevices(for: url)
         return true
@@ -1175,7 +1174,7 @@ extension GarminSmartwatchManager: SmartwatchManager {
 
     public func initializationComplete(for _: [Pluggable]) {}
 
-    public override var debugDescription: String {
+    override public var debugDescription: String {
         "## GarminSmartwatchManager\n* devices: \(devices.count)\n* settings: \(settings)\n* host data: \(latestHostData == nil ? "none" : "received")"
     }
 
@@ -1199,7 +1198,8 @@ extension GarminSmartwatchManager: GarminCommandHost {
     }
 
     func addCarbEntry(_ grams: Double, date: Date, request: GarminWatchCommandRequest) async throws -> Double {
-        try await actionDelegate().smartwatchManager(self, addCarbEntry: grams, absorptionTime: nil, date: date, request: remoteRequest(request))
+        try await actionDelegate()
+            .smartwatchManager(self, addCarbEntry: grams, absorptionTime: nil, date: date, request: remoteRequest(request))
     }
 
     /// What the host keeps with the carb entry; the plugin logs the same request ID.

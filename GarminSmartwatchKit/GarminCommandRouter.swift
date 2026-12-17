@@ -1,11 +1,3 @@
-//
-//  GarminCommandRouter.swift
-//  GarminSmartwatchKit
-//
-//  From mountrcg/Tai's GarminCommandRouter (MIT).
-//  https://github.com/mountrcg/Tai
-//
-
 import Foundation
 
 /// Connect IQ side of watch commands: turns one inbound message into at most one reply for the
@@ -53,7 +45,13 @@ struct GarminCommandRouter {
             return Outcome(reply: GarminCommandEnvelope.presetsResponse(presets))
 
         case let .command(requestIDString, requestID, date, command):
-            let request = GarminWatchCommandRequest(requestID: requestID, appUUID: appUUID, watchID: watchID, date: date, command: command)
+            let request = GarminWatchCommandRequest(
+                requestID: requestID,
+                appUUID: appUUID,
+                watchID: watchID,
+                date: date,
+                command: command
+            )
             let result = await processor.process(request)
             return Outcome(
                 reply: GarminCommandEnvelope.acknowledgment(requestID: requestIDString, result: result),
@@ -63,7 +61,8 @@ struct GarminCommandRouter {
         case let .invalid(requestID):
             // without a request ID the watch could not match an answer, so none is sent
             guard let requestID else { return .none }
-            let result = GarminWatchCommandResult.failure(LocalizedString("Invalid command.", comment: "Garmin watch command ack"))
+            let result = GarminWatchCommandResult
+                .failure(LocalizedString("Invalid command.", comment: "Garmin watch command ack"))
             return Outcome(reply: GarminCommandEnvelope.acknowledgment(requestID: requestID, result: result))
         }
     }

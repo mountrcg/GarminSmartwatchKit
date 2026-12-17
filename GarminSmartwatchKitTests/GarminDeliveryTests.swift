@@ -179,8 +179,9 @@ final class DeliveryRig {
 @Suite("Garmin delivery by send result", .serialized) struct GarminDeliveryTests {
     // MARK: - Broadcast
 
-    @Test("Each registered app gets one send per broadcast; a confirmed state is skipped, a changed one is sent")
-    func oneSendPerApp() {
+    @Test(
+        "Each registered app gets one send per broadcast; a confirmed state is skipped, a changed one is sent"
+    )  func oneSendPerApp() {
         let rig = DeliveryRig()
         #expect(rig.spy.registeredApps.count == 4)
 
@@ -207,14 +208,13 @@ final class DeliveryRig {
                 "displayPrimaryAttributeChoice": "cob", "displaySecondaryAttributeChoice": "tbr",
                 "glucoseColorScheme": "dynamic",
                 "forecastDate": 1_800_000_000_000, "forecastLow": [forecastLow], "forecastHigh": [140],
-                "tirLow": 5, "tirInRange": 80, "tirHigh": 15,
+                "tirLow": 5, "tirInRange": 80, "tirHigh": 15
             ],
-            ["sgv": sgv + 5, "date": 1_799_999_700_000],
+            ["sgv": sgv + 5, "date": 1_799_999_700_000]
         ])
     }
 
-    @Test("A registered app is the chosen watch app or datafield; any other app is none of them")
-    func chosenApp() {
+    @Test("A registered app is the chosen watch app or datafield; any other app is none of them")  func chosenApp() {
         let rig = DeliveryRig(devices: [0])
         #expect(rig.manager.chosenApp(for: rig.complicationUUID) == .watchApp(.complication))
         #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == .datafield(.swissalpine))
@@ -224,22 +224,28 @@ final class DeliveryRig {
         #expect(rig.manager.payloadContent(for: rig.app(UUID(), on: rig.deviceA)) == .all)
     }
 
-    @Test("Each app gets only the parts it reads; the shared values go to all, older readings only to apps that show them")
-    func partsPerApp() throws {
+    @Test(
+        "Each app gets only the parts it reads; the shared values go to all, older readings only to apps that show them"
+    )  func partsPerApp() throws {
         let rig = DeliveryRig(devices: [0])
         rig.manager.broadcastWatchStateData(fullState())
 
         let watchApp = try #require(rig.sends(to: rig.complicationUUID).first?.message as? [[String: Any]])
-        #expect(Set(watchApp[0].keys) == ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice", "glucoseColorScheme"])
+        #expect(
+            Set(watchApp[0].keys) ==
+                ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice", "glucoseColorScheme"]
+        )
         #expect(watchApp.count == 2, "History entries are kept")
 
         let datafield = try #require(rig.sends(to: rig.swissalpineUUID).first?.message as? [[String: Any]])
-        #expect(Set(datafield[0].keys) == ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice"])
+        #expect(
+            Set(datafield[0].keys) ==
+                ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice"]
+        )
         #expect(datafield.count == 1, "SwissAlpine's datafield shows the newest reading only")
     }
 
-    @Test("Changing the datafield registers the new one and stops sending to the old one")
-    func datafieldChanged() throws {
+    @Test("Changing the datafield registers the new one and stops sending to the old one")  func datafieldChanged() throws {
         let rig = DeliveryRig(devices: [0])
         #expect(Set(rig.spy.registeredApps.map(\.appUUID)) == [rig.complicationUUID, rig.swissalpineUUID])
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == nil)
@@ -257,8 +263,7 @@ final class DeliveryRig {
         #expect(Set(message[0].keys) == ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice"])
     }
 
-    @Test("A change in a part no app reads sends nothing; one in a part an app reads goes to that app")
-    func unreadChangeNotSent() {
+    @Test("A change in a part no app reads sends nothing; one in a part an app reads goes to that app")  func unreadChangeNotSent() {
         let rig = DeliveryRig(devices: [0])
         rig.manager.broadcastWatchStateData(fullState())
         #expect(rig.spy.sent.count == 2)
@@ -270,16 +275,14 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 4)
     }
 
-    @Test("The payload goes out as the parsed JSON of the broadcast data")
-    func payloadIsParsedJSON() throws {
+    @Test("The payload goes out as the parsed JSON of the broadcast data")  func payloadIsParsedJSON() throws {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.broadcast(120)
         let message = try #require(rig.spy.sent.first?.message as? [[String: Any]])
         #expect(message.first?["sgv"] as? Int == 120)
     }
 
-    @Test("Sends go straight out: there is no app-status call and no waiting before a send")
-    func noStatusBeforeSending() {
+    @Test("Sends go straight out: there is no app-status call and no waiting before a send")  func noStatusBeforeSending() {
         let rig = DeliveryRig()
         rig.broadcast(120)
         // Synchronously after the broadcast: every app was already sent to, nothing but sends happened.
@@ -290,8 +293,7 @@ final class DeliveryRig {
         #expect(rig.spy.registeredApps.count == 4)
     }
 
-    @Test("A completion that arrives off the main queue still settles the delivery state")
-    func completionHopsToMain() async {
+    @Test("A completion that arrives off the main queue still settles the delivery state")  func completionHopsToMain() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.spy.holdsCompletions = true
         rig.broadcast(120)
@@ -305,8 +307,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 1)
     }
 
-    @Test("Without the watch app only the datafield gets sent to")
-    func watchAppDisabled() {
+    @Test("Without the watch app only the datafield gets sent to")  func watchAppDisabled() {
         let rig = DeliveryRig(isAppEnabled: false, devices: [0])
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 1)
@@ -316,8 +317,7 @@ final class DeliveryRig {
 
     // MARK: - App not installed
 
-    @Test("AppNotFound marks the app absent without a resend and keeps the state owed")
-    func appNotFound() async {
+    @Test("AppNotFound marks the app absent without a resend and keeps the state owed")  func appNotFound() async {
         let rig = DeliveryRig()
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -332,8 +332,7 @@ final class DeliveryRig {
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceA).count == 1, "No resend for an app that is not installed")
     }
 
-    @Test("An absent app is skipped on later broadcasts while the others still get them")
-    func absentAppSkipped() async {
+    @Test("An absent app is skipped on later broadcasts while the others still get them")  func absentAppSkipped() async {
         let rig = DeliveryRig()
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -348,8 +347,7 @@ final class DeliveryRig {
         #expect(rig.manager.owedDeliveries[key]?.stateHash != nil)
     }
 
-    @Test("A message from an absent app clears it and delivers the owed state at once")
-    func messageClearsAbsent() async {
+    @Test("A message from an absent app clears it and delivers the owed state at once")  func messageClearsAbsent() async {
         let rig = DeliveryRig()
         let key = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
@@ -369,8 +367,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 5, "Only the owed app was sent to again")
     }
 
-    @Test("A message from an app that is not registered changes nothing")
-    func messageFromUnregisteredApp() async {
+    @Test("A message from an app that is not registered changes nothing")  func messageFromUnregisteredApp() async {
         let rig = DeliveryRig()
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -384,8 +381,7 @@ final class DeliveryRig {
         #expect(rig.manager.absentApps == [rig.key(rig.swissalpineUUID, on: rig.deviceA)])
     }
 
-    @Test("Registering the devices again lets an absent app be tried")
-    func reRegistrationClearsAbsent() {
+    @Test("Registering the devices again lets an absent app be tried")  func reRegistrationClearsAbsent() {
         let rig = DeliveryRig()
         let key = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
@@ -404,8 +400,9 @@ final class DeliveryRig {
         #expect(rig.manager.lastSentDataHashes[key] != nil)
     }
 
-    @Test("A reconnect lets a device's absent apps be tried again and delivers what they are owed")
-    func characteristicsClearAbsent() {
+    @Test(
+        "A reconnect lets a device's absent apps be tried again and delivers what they are owed"
+    )  func characteristicsClearAbsent() {
         let rig = DeliveryRig()
         let keyA = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         let keyB = rig.key(rig.swissalpineUUID, on: rig.deviceB)
@@ -425,8 +422,7 @@ final class DeliveryRig {
         #expect(rig.sends(to: rig.swissalpineUUID, on: rig.deviceB).count == 1)
     }
 
-    @Test("A device reported connected lets its absent apps be tried by the next broadcast")
-    func connectedClearsAbsent() {
+    @Test("A device reported connected lets its absent apps be tried by the next broadcast")  func connectedClearsAbsent() {
         let rig = DeliveryRig(devices: [0])
         let key = rig.key(rig.swissalpineUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_AppNotFound, for: rig.swissalpineUUID, on: rig.deviceA.uuid)
@@ -446,8 +442,9 @@ final class DeliveryRig {
 
     // MARK: - Status requests
 
-    @Test("A status request makes the next broadcast reach the app, even when an older send confirms the same state meanwhile")
-    func statusRequestForcesNextBroadcast() async {
+    @Test(
+        "A status request makes the next broadcast reach the app, even when an older send confirms the same state meanwhile"
+    )  func statusRequestForcesNextBroadcast() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         rig.spy.holdsCompletions = true
@@ -470,8 +467,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 2, "The flag is used up by one broadcast")
     }
 
-    @Test("A status request from an unreachable app leaves the state owed instead")
-    func statusRequestWhileDisconnected() async {
+    @Test("A status request from an unreachable app leaves the state owed instead")  func statusRequestWhileDisconnected() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         rig.broadcast(120)
@@ -485,8 +481,9 @@ final class DeliveryRig {
         #expect(rig.manager.owedDeliveries[key]?.stateHash != nil)
     }
 
-    @Test("A watchface's status request sends nothing it already confirmed; a changed state still goes")
-    func statusRequestWhenChanged() async {
+    @Test(
+        "A watchface's status request sends nothing it already confirmed; a changed state still goes"
+    )  func statusRequestWhenChanged() async {
         let rig = DeliveryRig(watchface: .swissalpine, datafield: .none, devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
@@ -504,8 +501,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 2)
     }
 
-    @Test("A watchface owed a state gets it when it asks")
-    func statusRequestWhenChangedFlushesOwed() async {
+    @Test("A watchface owed a state gets it when it asks")  func statusRequestWhenChangedFlushesOwed() async {
         let rig = DeliveryRig(watchface: .swissalpine, datafield: .none, devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
@@ -522,8 +518,7 @@ final class DeliveryRig {
 
     // MARK: - Other failures
 
-    @Test("Another failure is resent exactly once after the retry delay")
-    func resendOnce() async {
+    @Test("Another failure is resent exactly once after the retry delay")  func resendOnce() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.spy.script([.failure_Timeout, .success], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -538,8 +533,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 2)
     }
 
-    @Test("When the resend fails too, no third attempt is made and the state stays owed")
-    func failedResendStaysOwed() async {
+    @Test("When the resend fails too, no third attempt is made and the state stays owed")  func failedResendStaysOwed() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         rig.spy.setResult(.failure_DeviceIsBusy, for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -553,8 +547,9 @@ final class DeliveryRig {
         #expect(rig.manager.absentApps.isEmpty)
     }
 
-    @Test("A state that failed for good goes out with the next broadcast, even an unchanged one")
-    func owedStateGoesOutWithNextBroadcast() async {
+    @Test(
+        "A state that failed for good goes out with the next broadcast, even an unchanged one"
+    )  func owedStateGoesOutWithNextBroadcast() async {
         let rig = DeliveryRig()
         rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -570,8 +565,7 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 6, "Four first sends, one resend, and only the owed app sent the unchanged state again")
     }
 
-    @Test("A reconnect delivers the state a device's app is owed")
-    func characteristicsDeliverOwedState() async {
+    @Test("A reconnect delivers the state a device's app is owed")  func characteristicsDeliverOwedState() async {
         let rig = DeliveryRig()
         rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)
@@ -587,8 +581,7 @@ final class DeliveryRig {
         #expect(rig.sends(on: rig.deviceB).count == 2, "The other device was not sent to again")
     }
 
-    @Test("A newer confirmed state replaces what an app was owed")
-    func newerStateSupersedesOwed() async {
+    @Test("A newer confirmed state replaces what an app was owed")  func newerStateSupersedesOwed() async {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         let key = rig.key(rig.complicationUUID, on: rig.deviceA)
         rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.complicationUUID, on: rig.deviceA.uuid)
@@ -609,8 +602,7 @@ final class DeliveryRig {
 
     // MARK: - Connection
 
-    @Test("A disconnected device is skipped with its state owed; the others are sent to")
-    func disconnectedDeviceSkipped() async {
+    @Test("A disconnected device is skipped with its state owed; the others are sent to")  func disconnectedDeviceSkipped() async {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.broadcast(120)
@@ -627,8 +619,9 @@ final class DeliveryRig {
         #expect(rig.sends(on: rig.deviceB).count == 4)
     }
 
-    @Test("Characteristics discovered lets a disconnected device send again and flushes its owed state")
-    func characteristicsReconnect() {
+    @Test(
+        "Characteristics discovered lets a disconnected device send again and flushes its owed state"
+    )  func characteristicsReconnect() {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.broadcast(120)
@@ -643,8 +636,7 @@ final class DeliveryRig {
         #expect(rig.sends(on: rig.deviceA).count == 4, "The device is no longer skipped")
     }
 
-    @Test("A device reported connected again is sent to by the next broadcast")
-    func connectedStatusReopensGate() {
+    @Test("A device reported connected again is sent to by the next broadcast")  func connectedStatusReopensGate() {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.broadcast(120)
@@ -659,8 +651,7 @@ final class DeliveryRig {
         #expect(rig.sends(on: rig.deviceB).count == 2, "Nothing more for the device that was never away")
     }
 
-    @Test("Every status that is not connected stops sends, and connected restores them")
-    func statusesThatStopSends() {
+    @Test("Every status that is not connected stops sends, and connected restores them")  func statusesThatStopSends() {
         let rig = DeliveryRig(datafield: .none, devices: [0])
         let statuses: [IQDeviceStatus] = [.notConnected, .notFound, .bluetoothNotReady, .invalidDevice]
         for (index, status) in statuses.enumerated() {
@@ -673,8 +664,9 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 1)
     }
 
-    @Test("Readiness never gates: with no characteristics callback a connected device gets the broadcast")
-    func readinessNeverGates() {
+    @Test(
+        "Readiness never gates: with no characteristics callback a connected device gets the broadcast"
+    )  func readinessNeverGates() {
         let rig = DeliveryRig()
         // The SDK reported connected but never discovered characteristics.
         rig.manager.deviceStatusChanged(rig.deviceA, status: .connected)
@@ -685,8 +677,9 @@ final class DeliveryRig {
 
     // MARK: - Registration
 
-    @Test("Owed entries for apps that are no longer registered are dropped on re-registration")
-    func owedDroppedForUnregisteredApps() {
+    @Test(
+        "Owed entries for apps that are no longer registered are dropped on re-registration"
+    )  func owedDroppedForUnregisteredApps() {
         let rig = DeliveryRig()
         rig.manager.deviceStatusChanged(rig.deviceA, status: .notConnected)
         rig.manager.deviceStatusChanged(rig.deviceB, status: .notConnected)
@@ -708,8 +701,7 @@ final class DeliveryRig {
         #expect(rig.manager.owedDeliveries.isEmpty)
     }
 
-    @Test("Registering again forgets what was confirmed, so the next broadcast reaches every app")
-    func reRegistrationResends() {
+    @Test("Registering again forgets what was confirmed, so the next broadcast reaches every app")  func reRegistrationResends() {
         let rig = DeliveryRig()
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 4)
@@ -722,8 +714,9 @@ final class DeliveryRig {
 
     // MARK: - Watchface and datafield
 
-    @Test("An app that fails does not hold back the other on the same device, which is confirmed on its own")
-    func appsFailIndependently() async {
+    @Test(
+        "An app that fails does not hold back the other on the same device, which is confirmed on its own"
+    )  func appsFailIndependently() async {
         let rig = DeliveryRig(devices: [0])
         rig.spy.script([.failure_Timeout, .failure_Timeout], for: rig.swissalpineUUID, on: rig.deviceA.uuid)
         rig.broadcast(120)

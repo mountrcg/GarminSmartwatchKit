@@ -1,11 +1,3 @@
-//
-//  GarminWatchCommand.swift
-//  GarminSmartwatchKit
-//
-//  From mountrcg/Tai's WatchCommand (MIT).
-//  https://github.com/mountrcg/Tai
-//
-
 import Foundation
 
 /// A state-changing command sent from a watch app, already parsed and type-checked.

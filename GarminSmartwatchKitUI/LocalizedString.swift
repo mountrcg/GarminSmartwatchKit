@@ -1,10 +1,3 @@
-//
-//  LocalizedString.swift
-//  GarminSmartwatchKitUI
-//
-//  Copyright © 2026 LoopKit Authors. All rights reserved.
-//
-
 import Foundation
 
 internal class FrameworkBundle {

@@ -1,11 +1,3 @@
-//
-//  GarminCommandRequestCache.swift
-//  GarminSmartwatchKit
-//
-//  From mountrcg/Tai's WatchCommandRequestCache (MIT).
-//  https://github.com/mountrcg/Tai
-//
-
 import Foundation
 
 /// Remembers recent watch request IDs so a relayed or retried command executes at most once.
@@ -129,7 +121,12 @@ actor GarminCommandRequestCache {
             lastUsed: useCounter
         )
         // stored before the caller can execute it
-        if let stored = GarminStoredInsulinRequest(appUUID: key.appUUID, requestID: key.requestID, admittedAt: now, command: command) {
+        if let stored = GarminStoredInsulinRequest(
+            appUUID: key.appUUID,
+            requestID: key.requestID,
+            admittedAt: now,
+            command: command
+        ) {
             store.saveInsulinRequest(stored)
         }
         return .accepted(ticket)

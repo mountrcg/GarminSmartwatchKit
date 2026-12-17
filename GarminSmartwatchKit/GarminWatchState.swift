@@ -1,10 +1,3 @@
-//
-//  GarminWatchState.swift
-//  GarminSmartwatchKit
-//
-//  From Trio's GarminWatchState (created by Cengiz Deniz on 25.01.25; Trio contributors, MIT).
-//
-
 import Foundation
 import LoopKit
 
@@ -431,7 +424,6 @@ public extension GarminWatchState {
         return adjustment
     }
 
-
     /// When `adjustment` ends; `nil` when open-ended, which LoopKit gives as `.distantFuture`.
     private static func end(of adjustment: TemporaryScheduleOverride) -> UInt64? {
         adjustment.actualEndDate < .distantFuture ? milliseconds(adjustment.actualEndDate) : nil
@@ -516,7 +508,10 @@ public extension GarminWatchState {
     /// mg/dL, counted as Trio's home stats panel counts them: by reading, not by
     /// time, from the first reading on. Whole percentages that add up to 100:
     /// rounded, then the largest takes the difference. `nil` without readings.
-    static func timeInRange(_ readings: [StoredGlucoseSample], bounds: ClosedRange<Double>) -> (low: Int, inRange: Int, high: Int)? {
+    static func timeInRange(
+        _ readings: [StoredGlucoseSample],
+        bounds: ClosedRange<Double>
+    ) -> (low: Int, inRange: Int, high: Int)? {
         guard !readings.isEmpty else { return nil }
         let values = readings.map { mgdLValue($0.quantity) }
         let counts = [
@@ -641,7 +636,11 @@ extension GarminWatchState {
 
     /// The history entries `app` takes, chosen from `entries` as `history(after:options:)`
     /// chooses readings. All of them when a date is missing, as nothing can be measured.
-    private static func history(_ entries: [[String: Any]], after first: [String: Any], for app: GarminChosenApp) -> [[String: Any]] {
+    private static func history(
+        _ entries: [[String: Any]],
+        after first: [String: Any],
+        for app: GarminChosenApp
+    ) -> [[String: Any]] {
         guard app.historySpan > 0, !entries.isEmpty else { return [] }
         func date(_ key: CodingKeys, in entry: [String: Any]) -> Date? {
             (entry[key.rawValue] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }

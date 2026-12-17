@@ -1,5 +1,5 @@
-import Foundation
 import ConnectIQ
+import Foundation
 import LoopKit
 import Testing
 
@@ -80,7 +80,7 @@ import Testing
     @Test("The display limits are read but not sent to the watch yet") func displayLimitsNotSent() {
         let history = [reading(minutesAgo: 5, 104), reading(minutesAgo: 0, 110, .up)]
         var withLimits = hostData(history: history)
-        withLimits.glucoseDisplayLimits = mgdL(70)...mgdL(180)
+        withLimits.glucoseDisplayLimits = mgdL(70) ... mgdL(180)
         #expect(withLimits.glucoseDisplayLimits != nil)
         #expect(
             GarminWatchState.states(from: withLimits, options: options, now: now)
@@ -205,14 +205,20 @@ import Testing
         let states = GarminWatchState.states(from: hostData(history: series(every: 1, for: 180)), options: withHistory, now: now)
 
         #expect(states.count == 24, "as many as a 5-minute CGM")
-        #expect(states.dropFirst().map(\.date) == stride(from: 5.0, through: 115, by: 5).map { milliseconds(minutesAgo: $0) as UInt64? })
+        #expect(
+            states.dropFirst().map(\.date) == stride(from: 5.0, through: 115, by: 5)
+                .map { milliseconds(minutesAgo: $0) as UInt64? }
+        )
         #expect(states[0].delta == -1, "from the reading a minute before, not the next one sent")
     }
 
     @Test("A 2-minute CGM sends readings at least 5 minutes apart") func twoMinuteCGM() {
         let states = GarminWatchState.states(from: hostData(history: series(every: 2, for: 180)), options: withHistory, now: now)
 
-        #expect(states.dropFirst().map(\.date) == stride(from: 6.0, through: 114, by: 6).map { milliseconds(minutesAgo: $0) as UInt64? })
+        #expect(
+            states.dropFirst().map(\.date) == stride(from: 6.0, through: 114, by: 6)
+                .map { milliseconds(minutesAgo: $0) as UInt64? }
+        )
     }
 
     @Test("A 5-minute CGM a few seconds early or late keeps every reading") func jitter() {
@@ -252,18 +258,28 @@ import Testing
         #expect(states[36].date == milliseconds(minutesAgo: 180))
     }
 
-    @Test("Trio App and Loop App get every reading in the host's 3 h, and only 5 minutes apart from a 1-minute CGM", arguments: [GarminWatchApp.trioApp, .loopApp])
-    func hostAppHistory(app: GarminWatchApp) {
+    @Test(
+        "Trio App and Loop App get every reading in the host's 3 h, and only 5 minutes apart from a 1-minute CGM",
+        arguments: [GarminWatchApp.trioApp, .loopApp]
+    )  func hostAppHistory(app: GarminWatchApp) {
         var appOptions = options
         appOptions.historySpan = app.historySpan
         appOptions.historySpacing = app.historySpacing
         appOptions.maxEntries = app.maxEntries
 
-        let fiveMinute = GarminWatchState.states(from: hostData(history: series(every: 5, for: 180)), options: appOptions, now: now)
+        let fiveMinute = GarminWatchState.states(
+            from: hostData(history: series(every: 5, for: 180)),
+            options: appOptions,
+            now: now
+        )
         #expect(fiveMinute.count == 37, "all the host's readings")
         #expect(fiveMinute[36].date == milliseconds(minutesAgo: 180))
 
-        let oneMinute = GarminWatchState.states(from: hostData(history: series(every: 1, for: 180)), options: appOptions, now: now)
+        let oneMinute = GarminWatchState.states(
+            from: hostData(history: series(every: 1, for: 180)),
+            options: appOptions,
+            now: now
+        )
         #expect(oneMinute.count == 37, "every 5th reading, still back to 3 h")
     }
 
@@ -312,7 +328,10 @@ import Testing
         ))
     }
 
-    private func states(override: TemporaryScheduleOverride? = nil, tempTarget: TemporaryScheduleOverride? = nil) -> [GarminWatchState] {
+    private func states(
+        override: TemporaryScheduleOverride? = nil,
+        tempTarget: TemporaryScheduleOverride? = nil
+    ) -> [GarminWatchState] {
         var host = hostData(history: series(every: 5, for: 10))
         host.activeOverride = override
         host.activeTempTarget = tempTarget
@@ -342,7 +361,7 @@ import Testing
 
         #expect(try sentKeys(states(override: override, tempTarget: tempTarget)) == [
             "override": "Sport", "overrideEnd": "1800003000000",
-            "tempTarget": "Eating soon", "tempTargetEnd": "1800001200000",
+            "tempTarget": "Eating soon", "tempTargetEnd": "1800001200000"
         ])
     }
 
@@ -358,7 +377,7 @@ import Testing
             adjustment(preset("Ended"), startedAgo: 60, duration: .finite(30 * 60)),
             adjustment(preset("Ends now"), startedAgo: 30, duration: .finite(30 * 60)),
             stopped,
-            adjustment(preset("Planned"), startedAgo: -5),
+            adjustment(preset("Planned"), startedAgo: -5)
         ]
         for other in others {
             #expect(try sentKeys(states(override: other, tempTarget: other)).isEmpty)
@@ -378,9 +397,8 @@ import Testing
     }
 
     @Test("An override not started from a preset is a Preset in Loop, an Override in Trio and on an unknown host", arguments: [
-        ("Loop", "Preset"), ("Trio", "Override"), (nil, "Override"),
-    ] as [(String?, String)])
-    func runningNameByHost(hostName: String?, expected: String) {
+        ("Loop", "Preset"), ("Trio", "Override"), (nil, "Override")
+    ] as [(String?, String)])  func runningNameByHost(hostName: String?, expected: String) {
         var host = hostData(history: series(every: 5, for: 10))
         host.activeOverride = adjustment(.custom)
         var named = options
@@ -399,7 +417,7 @@ import Testing
             states(override: adjustment(preset("Sport"), duration: hour)),
             states(tempTarget: adjustment(preset("Sport"))),
             states(tempTarget: adjustment(preset("Sick"))),
-            states(tempTarget: adjustment(preset("Sport"), duration: hour)),
+            states(tempTarget: adjustment(preset("Sport"), duration: hour))
         ]
         for (index, version) in versions.enumerated() {
             for (otherIndex, other) in versions.enumerated() {
@@ -451,7 +469,11 @@ import Testing
 
     @Test("Values a host lacks stay out: no sensitivity ratio, no therapy values") func missingValues() {
         let latest = reading(minutesAgo: 0, 98, nil)
-        let states = GarminWatchState.states(from: hostData(history: [latest], unit: .milligramsPerDeciliter), options: options, now: now)
+        let states = GarminWatchState.states(
+            from: hostData(history: [latest], unit: .milligramsPerDeciliter),
+            options: options,
+            now: now
+        )
         #expect(states.first?.sgv == 98)
         #expect(states.first?.direction == "--")
         #expect(states.first?.sensRatio == nil)
@@ -494,9 +516,17 @@ import Testing
         // Trio's own G7 plugin a fraction of a second earlier or later. The newest
         // copy is later, as in the Loop report where the watch showed +0 and no arrow.
         let history = [(10.0, 160.0, -0.3), (5, 155, 0), (0, 150, 0.4)].flatMap { minutesAgo, value, trioLater in
-            [reading(from: trio, minutesAgo: minutesAgo - trioLater / 60, value, nil), reading(from: loop, minutesAgo: minutesAgo, value, .down)]
+            [
+                reading(from: trio, minutesAgo: minutesAgo - trioLater / 60, value, nil),
+                reading(from: loop, minutesAgo: minutesAgo, value, .down)
+            ]
         }
-        let states = GarminWatchState.states(from: hostData(history: history), options: withHistory, now: now, hostIdentifier: loop)
+        let states = GarminWatchState.states(
+            from: hostData(history: history),
+            options: withHistory,
+            now: now,
+            hostIdentifier: loop
+        )
         #expect(states[0].sgv == 150)
         #expect(states[0].delta == -5, "from Loop's reading 5 minutes before, not Trio's copy")
         #expect(states[0].direction == "FortyFiveDown", "the trend from Loop's CGM")
@@ -508,7 +538,7 @@ import Testing
             reading(from: loop, minutesAgo: 10, 160, .flat),
             reading(from: trio, minutesAgo: 10, 160, nil),
             reading(from: trio, minutesAgo: 5, 155, nil),
-            reading(from: trio, minutesAgo: 0, 150, nil),
+            reading(from: trio, minutesAgo: 0, 150, nil)
         ]
         let readings = GarminWatchState.hostReadings(history, hostIdentifier: loop)
         #expect(readings.map(\.provenanceIdentifier) == [loop, trio, trio])
@@ -542,7 +572,12 @@ import Testing
         }
         var withTIR = options
         withTIR.timeInRangePeriod = .past24Hours
-        let first = GarminWatchState.states(from: hostData(history: own + trios), options: withTIR, now: now, hostIdentifier: loop)[0]
+        let first = GarminWatchState.states(
+            from: hostData(history: own + trios),
+            options: withTIR,
+            now: now,
+            hostIdentifier: loop
+        )[0]
         // 13 in range (Loop's last hour), 48 high (Trio's 300 down to 65 minutes ago).
         #expect([first.tirLow, first.tirInRange, first.tirHigh] == [0, 21, 79])
     }
@@ -560,12 +595,18 @@ import Testing
         let mgdLHost = hostData(history: [reading(minutesAgo: 0, 100)], insulinSensitivity: mgdL(54.4))
         #expect(GarminWatchState.states(from: mgdLHost, options: options, now: now).first?.isf == 54)
 
-        let mmolHost = hostData(history: [reading(minutesAgo: 0, 100)], insulinSensitivity: LoopQuantity(unit: .millimolesPerLiter, doubleValue: 3))
+        let mmolHost = hostData(
+            history: [reading(minutesAgo: 0, 100)],
+            insulinSensitivity: LoopQuantity(unit: .millimolesPerLiter, doubleValue: 3)
+        )
         #expect(GarminWatchState.states(from: mmolHost, options: options, now: now).first?.isf == 54)
     }
 
     @Test("An insulin sensitivity in a unit that isn't one is left off, not converted") func otherInsulinSensitivityUnit() {
-        let host = hostData(history: [reading(minutesAgo: 0, 100)], insulinSensitivity: LoopQuantity(unit: .gram, doubleValue: 10))
+        let host = hostData(
+            history: [reading(minutesAgo: 0, 100)],
+            insulinSensitivity: LoopQuantity(unit: .gram, doubleValue: 10)
+        )
         let first = GarminWatchState.states(from: host, options: options, now: now).first
         #expect(first?.sgv == 100, "the rest is still sent")
         #expect(first?.isf == nil)
@@ -648,7 +689,11 @@ import Testing
     // MARK: History per watch app
 
     /// The state as it is read for `settings` and sent, then as `app` gets it.
-    private func sent(_ settings: GarminWatchSettings, to app: GarminChosenApp?, history: [StoredGlucoseSample]) throws -> [[String: Any]] {
+    private func sent(
+        _ settings: GarminWatchSettings,
+        to app: GarminChosenApp?,
+        history: [StoredGlucoseSample]
+    ) throws -> [[String: Any]] {
         var options = options
         options.historySpan = settings.historySpan
         options.historySpacing = settings.historySpacing
@@ -671,8 +716,9 @@ import Testing
         #expect(settings.historySpan == 2 * 60 * 60, "The watchface's own, as before")
     }
 
-    @Test("Each app gets only its own history: LoopGraph 2 h and 24 at most, the Trio watchface and datafields none")
-    func historyPerApp() throws {
+    @Test(
+        "Each app gets only its own history: LoopGraph 2 h and 24 at most, the Trio watchface and datafields none"
+    )  func historyPerApp() throws {
         var settings = GarminWatchSettings()
         settings.watchface = .trio
         settings.datafield = .loopgraph
@@ -688,7 +734,10 @@ import Testing
             #expect(try sent(settings, to: app, history: readings).count == 1, "\(app.logName) gets the newest only")
         }
         // Without a limit when read: 2 h of readings 5 minutes apart is the newest and 23 more.
-        #expect(try sent(settings, to: nil, history: readings).count == 24, "An app the settings don't name gets all that was read")
+        #expect(
+            try sent(settings, to: nil, history: readings).count == 24,
+            "An app the settings don't name gets all that was read"
+        )
     }
 
     @Test("The SwissAlpine watchface gets the same history as before, whatever else is chosen") func historyWatchfaceUnchanged() throws {
@@ -705,8 +754,7 @@ import Testing
         #expect(after.map { $0["sgv"] as? NSNumber } == before.map { $0["sgv"] as? NSNumber })
     }
 
-    @Test("LoopGraph gets the forecast cone and the values every app shows, not the display choices")
-    func loopGraphPayload() throws {
+    @Test("LoopGraph gets the forecast cone and the values every app shows, not the display choices")  func loopGraphPayload() throws {
         #expect(GarminDatafield.loopgraph.payloadContent == .forecast)
         var host = hostData(history: [reading(minutesAgo: 0, 110)])
         host.loopState.predictedGlucose = [curve([110, 112, 114])]
@@ -741,7 +789,11 @@ import Testing
 
     @Test("Settings saved before a setting was added keep their values; the new one takes its default") func settingsMissingKeys() throws {
         // As saved by a version without Glucose Colors, Send to Watchface or time in range.
-        let saved = Data(#"{"watchface":"swissalpine","datafield":"none","primaryAttributeChoice":"isf","secondaryAttributeChoice":"eventualBG"}"#.utf8)
+        let saved =
+            Data(
+                #"{"watchface":"swissalpine","datafield":"none","primaryAttributeChoice":"isf","secondaryAttributeChoice":"eventualBG"}"#
+                    .utf8
+            )
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchface == .swissalpine)
         #expect(settings.datafield == .none, "None, saved when only one could be chosen, is no datafield")
@@ -756,7 +808,11 @@ import Testing
     }
 
     @Test("A saved choice that no longer exists takes its default; the others keep theirs") func settingsUnknownValue() throws {
-        let saved = Data(#"{"watchface":"retired","datafield":"swissalpine","glucoseColorScheme":"dynamic","isWatchfaceDataEnabled":false}"#.utf8)
+        let saved =
+            Data(
+                #"{"watchface":"retired","datafield":"swissalpine","glucoseColorScheme":"dynamic","isWatchfaceDataEnabled":false}"#
+                    .utf8
+            )
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchface == .trio)
         #expect(settings.datafield == .swissalpine)
@@ -768,8 +824,9 @@ import Testing
         #expect(try JSONDecoder().decode(GarminWatchSettings.self, from: retired).datafield == .trio)
     }
 
-    @Test("The datafield is saved for both kinds of older version: as a one-item list, and as the old single key")
-    func datafieldSaved() throws {
+    @Test(
+        "The datafield is saved for both kinds of older version: as a one-item list, and as the old single key"
+    )  func datafieldSaved() throws {
         func saved(_ datafield: GarminDatafield) throws -> [String: Any] {
             var settings = GarminWatchSettings()
             settings.datafield = datafield
@@ -801,16 +858,20 @@ import Testing
         #expect(GarminDatafield.selectableCases == [.trio, .swissalpine, .loopgraph])
     }
 
-    @Test("Each watch app reads only its own part of the payload; the settings count the chosen watchface and datafields") func payloadContent() {
+    @Test(
+        "Each watch app reads only its own part of the payload; the settings count the chosen watchface and datafields"
+    ) func payloadContent() {
         for watchface in GarminWatchface.allCases {
             #expect(watchface.payloadContent == [.attributes, .colorScheme])
         }
-        #expect(GarminWatchApp.trioApp.payloadContent == [.primaryAttribute, .colorScheme, .forecast, .timeInRange, .running], "The Primary Value only")
+        #expect(
+            GarminWatchApp.trioApp.payloadContent == [.primaryAttribute, .colorScheme, .forecast, .timeInRange, .running],
+            "The Primary Value only"
+        )
         #expect(GarminWatchApp.loopApp.payloadContent == [.forecast, .timeInRange, .running], "It draws only Loop's colors")
         #expect(GarminWatchState.keys(for: .primaryAttribute) == ["displayPrimaryAttributeChoice"])
         #expect(GarminWatchState.keys(for: .secondaryAttribute) == ["displaySecondaryAttributeChoice"])
         #expect(GarminWatchApp.complication.payloadContent == [.attributes, .colorScheme])
-        #expect(GarminWatchApp.watchControls.payloadContent == [.attributes, .colorScheme])
         #expect(GarminDatafield.trio.payloadContent == .attributes)
         #expect(GarminDatafield.swissalpine.payloadContent == .attributes)
         #expect(GarminDatafield.loopgraph.payloadContent == .forecast)
@@ -835,7 +896,7 @@ import Testing
     @Test("Trio App and Loop App have their own app ID and name, and the same delivery settings") func hostApps() {
         #expect(GarminWatchApp.trioApp.appUUID == UUID(uuidString: "fbab5ed8-4aa6-4f53-8fb5-732660aa2e34"))
         #expect(GarminWatchApp.loopApp.appUUID == UUID(uuidString: "9004da04-2458-4440-820d-cb3b073160a0"))
-        #expect(GarminWatchApp.trioApp.displayName == "Trio App")
+        #expect(GarminWatchApp.trioApp.displayName == "Trio-WatchControl")
         #expect(GarminWatchApp.loopApp.displayName == "Loop App")
         for app in [GarminWatchApp.trioApp, .loopApp] {
             #expect(app.historySpan == 4 * 60 * 60)
@@ -847,28 +908,26 @@ import Testing
         }
     }
 
-    @Test("Complication and Trio-WatchControls keep their app IDs and what they get") func otherWatchApps() {
+    @Test("Complication keeps its app ID and what it gets") func otherWatchApps() {
         #expect(GarminWatchApp.complication.appUUID == UUID(uuidString: "0986fd19-604b-4bcb-a931-6f8621738682"))
-        #expect(GarminWatchApp.watchControls.appUUID == UUID(uuidString: "d504737e-8315-48d4-b07e-4c421ffb6f54"))
         #expect(GarminWatchApp.complication.historySpan == 2 * 60 * 60)
         #expect(GarminWatchApp.complication.maxEntries == 24)
-        #expect(GarminWatchApp.watchControls.historySpan == 0, "It shows the newest reading only")
-        #expect(GarminWatchApp.watchControls.maxEntries == nil)
     }
 
     @Test("The host is told by its name, whatever the case; neither, both or no name is unknown", arguments: [
         ("Trio", GarminHost.trio), ("TRIO", .trio), ("Trio Dev", .trio),
         ("Loop", .loop), ("Loop Dev", .loop), ("LOOP", .loop),
-        ("My Pancreas", .unknown), ("Trio Loop", .unknown), ("", .unknown), (nil, .unknown),
-    ] as [(String?, GarminHost)])
-    func host(name: String?, expected: GarminHost) {
+        ("My Pancreas", .unknown), ("Trio Loop", .unknown), ("", .unknown), (nil, .unknown)
+    ] as [(String?, GarminHost)])  func host(name: String?, expected: GarminHost) {
         #expect(GarminHost(name: name) == expected)
     }
 
-    @Test("A host has only its own of Trio App and Loop App, an unknown host both; Complication and WatchControls fit all. None is a watchface") func selectableWatchApps() {
-        #expect(GarminWatchApp.selectableCases(on: .trio) == [.trioApp, .complication, .watchControls])
-        #expect(GarminWatchApp.selectableCases(on: .loop) == [.loopApp, .complication, .watchControls])
-        #expect(GarminWatchApp.selectableCases(on: .unknown) == [.trioApp, .loopApp, .complication, .watchControls])
+    @Test(
+        "A host has only its own of Trio App and Loop App, an unknown host both; Complication fits all. None is a watchface"
+    ) func selectableWatchApps() {
+        #expect(GarminWatchApp.selectableCases(on: .trio) == [.trioApp, .complication])
+        #expect(GarminWatchApp.selectableCases(on: .loop) == [.loopApp, .complication])
+        #expect(GarminWatchApp.selectableCases(on: .unknown) == [.trioApp, .loopApp, .complication])
         #expect(GarminWatchface.allCases == [.trio, .swissalpine])
     }
 
@@ -882,7 +941,6 @@ import Testing
         }
         for host in [GarminHost.trio, .loop] {
             #expect(GarminWatchApp.complication.fitting(host) == .complication)
-            #expect(GarminWatchApp.watchControls.fitting(host) == .watchControls)
         }
     }
 
@@ -900,14 +958,17 @@ import Testing
         return ["settings": try JSONEncoder().encode(settings), "devices": try JSONEncoder().encode([device])]
     }
 
-    @MainActor @Test("The other host's app saved is switched on restore, before anything is registered or sent; the rest is kept", arguments: [
-        (GarminWatchApp.trioApp, GarminHost.loop, GarminWatchApp.loopApp),
-        (.loopApp, .trio, .trioApp),
-    ] as [(GarminWatchApp, GarminHost, GarminWatchApp)])
-    func restoreCorrects(saved: GarminWatchApp, host: GarminHost, expected: GarminWatchApp) throws {
+    @MainActor @Test(
+        "The other host's app saved is switched on restore, before anything is registered or sent; the rest is kept",
+        arguments: [
+            (GarminWatchApp.trioApp, GarminHost.loop, GarminWatchApp.loopApp),
+            (.loopApp, .trio, .trioApp)
+        ] as [(GarminWatchApp, GarminHost, GarminWatchApp)]
+    )  func restoreCorrects(saved: GarminWatchApp, host: GarminHost, expected: GarminWatchApp) throws {
         for isOn in [true, false] {
             let spy = SpyConnectIQClient()
-            let manager = try #require(GarminSmartwatchManager(rawState: rawState(saved, isOn: isOn), host: host, connectIQClient: spy))
+            let manager =
+                try #require(GarminSmartwatchManager(rawState: rawState(saved, isOn: isOn), host: host, connectIQClient: spy))
             #expect(manager.settings.watchApp == expected)
             #expect(manager.settings.isWatchAppEnabled == isOn, "On or off stays as it was")
             #expect(manager.settings.watchface == .swissalpine)
@@ -929,18 +990,31 @@ import Testing
 
     @MainActor @Test("The host's own app saved, and either on an unknown host, is restored as it is") func restoreKeeps() throws {
         let kept: [(GarminWatchApp, GarminHost)] = [
-            (.trioApp, .trio), (.loopApp, .loop), (.trioApp, .unknown), (.loopApp, .unknown),
+            (.trioApp, .trio), (.loopApp, .loop), (.trioApp, .unknown), (.loopApp, .unknown)
         ]
         for (watchApp, host) in kept {
-            let manager = try #require(GarminSmartwatchManager(rawState: rawState(watchApp, isOn: true), host: host, connectIQClient: SpyConnectIQClient()))
+            let manager =
+                try #require(GarminSmartwatchManager(
+                    rawState: rawState(watchApp, isOn: true),
+                    host: host,
+                    connectIQClient: SpyConnectIQClient()
+                ))
             #expect(manager.settings.watchApp == watchApp)
         }
     }
 
-    @MainActor @Test("The watchface and the watch app get data independently, each only what it reads; Trio App gets the Primary Value only") func watchfaceAndWatchApp() throws {
+    @MainActor @Test(
+        "The watchface and the watch app get data independently, each only what it reads; Trio App gets the Primary Value only"
+    ) func watchfaceAndWatchApp() throws {
         let watchface = try #require(GarminWatchface.swissalpine.watchfaceUUID)
         let watchApp = try #require(GarminWatchApp.trioApp.appUUID)
-        let state: [[String: Any]] = [["sgv": 120, "displayPrimaryAttributeChoice": "cob", "displaySecondaryAttributeChoice": "tbr", "glucoseColorScheme": "static", "tirLow": 5]]
+        let state: [[String: Any]] = [[
+            "sgv": 120,
+            "displayPrimaryAttributeChoice": "cob",
+            "displaySecondaryAttributeChoice": "tbr",
+            "glucoseColorScheme": "static",
+            "tirLow": 5
+        ]]
         let data = try JSONSerialization.data(withJSONObject: state)
         for (sendsToWatchface, isOn) in [(true, true), (true, false), (false, true), (false, false)] {
             let spy = SpyConnectIQClient()
@@ -955,7 +1029,8 @@ import Testing
                 let message = spy.sent.first(where: { $0.appUUID == uuid })?.message as? [[String: Any]]
                 return Set(message?.first?.keys.map { $0 } ?? [])
             }
-            let watchfaceKeys: Set<String> = sendsToWatchface ? ["sgv", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice", "glucoseColorScheme"] : []
+            let watchfaceKeys: Set<String> = sendsToWatchface ?
+                ["sgv", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice", "glucoseColorScheme"] : []
             let watchAppKeys: Set<String> = isOn ? ["sgv", "displayPrimaryAttributeChoice", "glucoseColorScheme", "tirLow"] : []
             #expect(keys(sentTo: watchface) == watchfaceKeys)
             #expect(keys(sentTo: watchApp) == watchAppKeys)
@@ -965,7 +1040,8 @@ import Testing
     @MainActor @Test("Turning the watch app on registers it; turning it off stops sending to it") func watchAppSwitched() throws {
         let watchApp = try #require(GarminWatchApp.loopApp.appUUID)
         let spy = SpyConnectIQClient()
-        let manager = try #require(GarminSmartwatchManager(rawState: rawState(.loopApp, isOn: false), host: .loop, connectIQClient: spy))
+        let manager =
+            try #require(GarminSmartwatchManager(rawState: rawState(.loopApp, isOn: false), host: .loop, connectIQClient: spy))
         #expect(!spy.registeredApps.map(\.appUUID).contains(watchApp))
 
         manager.settings.isWatchAppEnabled = true
@@ -978,8 +1054,10 @@ import Testing
         #expect(spy.sent.filter { $0.appUUID == watchApp }.count == 1)
     }
 
-    @Test("An app saved in the watchface's place carries over to its own setting, on if it got data", arguments: [true, false])
-    func watchAppCarriedOver(gotData: Bool) throws {
+    @Test(
+        "An app saved in the watchface's place carries over to its own setting, on if it got data",
+        arguments: [true, false]
+    )  func watchAppCarriedOver(gotData: Bool) throws {
         let saved = Data(#"{"watchface":"loopApp","datafields":["swissalpine"],"isWatchfaceDataEnabled":\#(gotData)}"#.utf8)
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchApp == .loopApp)
@@ -994,8 +1072,10 @@ import Testing
         #expect(try JSONDecoder().decode(GarminWatchSettings.self, from: JSONEncoder().encode(both)) == both)
     }
 
-    @Test("Complication saved as the watchface becomes the watch app, on if it got data", arguments: [true, false])
-    func complicationCarriedOver(gotData: Bool) throws {
+    @Test(
+        "Complication saved as the watchface becomes the watch app, on if it got data",
+        arguments: [true, false]
+    )  func complicationCarriedOver(gotData: Bool) throws {
         let saved = Data(#"{"watchface":"complication","datafields":["swissalpine"],"isWatchfaceDataEnabled":\#(gotData)}"#.utf8)
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchApp == .complication)
@@ -1006,9 +1086,14 @@ import Testing
         #expect(try JSONDecoder().decode(GarminWatchSettings.self, from: JSONEncoder().encode(settings)) == settings, "Only once")
     }
 
-    @Test("Complication saved as the watchface next to a watch app that is on: that app stays the only one")
-    func complicationNextToWatchApp() throws {
-        let saved = Data(#"{"watchface":"complication","isWatchfaceDataEnabled":true,"isWatchAppEnabled":true,"watchApp":"trioApp"}"#.utf8)
+    @Test(
+        "Complication saved as the watchface next to a watch app that is on: that app stays the only one"
+    )  func complicationNextToWatchApp() throws {
+        let saved =
+            Data(
+                #"{"watchface":"complication","isWatchfaceDataEnabled":true,"isWatchAppEnabled":true,"watchApp":"trioApp"}"#
+                    .utf8
+            )
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchApp == .trioApp)
         #expect(settings.isWatchAppEnabled)
@@ -1017,7 +1102,11 @@ import Testing
 
     /// The choice that was one app for both hosts, before Trio App and Loop App.
     @Test("Settings saved with the old single app load: the default watchface, the rest kept") func settingsOldApp() throws {
-        let saved = Data(#"{"watchface":"watchAID","datafields":["swissalpine","loopgraph"],"primaryAttributeChoice":"isf","secondaryAttributeChoice":"eventualBG","glucoseColorScheme":"dynamic","isWatchfaceDataEnabled":false,"isTimeInRangeEnabled":false,"timeInRangePeriod":"past24Hours","timeInRangeTarget":"extended"}"#.utf8)
+        let saved =
+            Data(
+                #"{"watchface":"watchAID","datafields":["swissalpine","loopgraph"],"primaryAttributeChoice":"isf","secondaryAttributeChoice":"eventualBG","glucoseColorScheme":"dynamic","isWatchfaceDataEnabled":false,"isTimeInRangeEnabled":false,"timeInRangePeriod":"past24Hours","timeInRangeTarget":"extended"}"#
+                    .utf8
+            )
         let settings = try JSONDecoder().decode(GarminWatchSettings.self, from: saved)
         #expect(settings.watchface == .trio)
         #expect(settings.datafield == .swissalpine, "The first of the list")
@@ -1057,9 +1146,16 @@ import Testing
         var activeOverride: TemporaryScheduleOverride?
         func smartwatchManagerDidUpdateState(_: SmartwatchManager) { saves += 1 }
         func smartwatchManagerWantsDeletion(_: SmartwatchManager) async {}
-        func deviceManager(_: DeviceManager, logEventForDeviceIdentifier _: String?, type _: DeviceLogEntryType, message: String, completion _: ((Error?) -> Void)?) {
+        func deviceManager(
+            _: DeviceManager,
+            logEventForDeviceIdentifier _: String?,
+            type _: DeviceLogEntryType,
+            message: String,
+            completion _: ((Error?) -> Void)?
+        ) {
             logs.append(message)
         }
+
         func issueAlert(_ alert: Alert) async { issued.append(alert) }
         func retractAlert(identifier: Alert.Identifier) async { retracted.append(identifier) }
         func doesIssuedAlertExist(identifier _: Alert.Identifier) async throws -> Bool { false }
@@ -1071,9 +1167,11 @@ import Testing
             reads += 1
             return samples
         }
+
         func smartwatchManagerLoopState(_: SmartwatchManager) async -> SmartwatchLoopState {
             SmartwatchLoopState(lastLoopCompleted: lastLoop, isClosedLoop: false)
         }
+
         func smartwatchManagerScheduledBasalRate(_: SmartwatchManager) async -> LoopQuantity? { nil }
         func smartwatchManagerTempBasal(_: SmartwatchManager) async -> DoseEntry? { nil }
         func smartwatchManagerInsulinSensitivity(_: SmartwatchManager) async -> LoopQuantity? { nil }
@@ -1088,13 +1186,16 @@ import Testing
 
     private func settle() async { try? await Task.sleep(nanoseconds: 100_000_000) }
 
-    @MainActor @Test("A watch app corrected on restore is saved once, when the host sets itself as delegate; an uncorrected one isn't") func correctionSaved() throws {
+    @MainActor @Test(
+        "A watch app corrected on restore is saved once, when the host sets itself as delegate; an uncorrected one isn't"
+    ) func correctionSaved() throws {
         var settings = GarminWatchSettings()
         settings.watchApp = .trioApp
         let state: [String: Any] = ["settings": try JSONEncoder().encode(settings)]
         for (garminHost, saves) in [(GarminHost.loop, 1), (.trio, 0)] {
             let host = Host()
-            let manager = try #require(GarminSmartwatchManager(rawState: state, host: garminHost, connectIQClient: SpyConnectIQClient()))
+            let manager =
+                try #require(GarminSmartwatchManager(rawState: state, host: garminHost, connectIQClient: SpyConnectIQClient()))
             manager.smartwatchManagerDelegate = host
             #expect(host.saves == saves)
             manager.smartwatchManagerDelegate = host
@@ -1102,7 +1203,9 @@ import Testing
         }
     }
 
-    @MainActor @Test("A new reading waits for the loop's result, which is read at once; without one the reading goes alone") func readingWaitsForLoop() async {
+    @MainActor @Test(
+        "A new reading waits for the loop's result, which is read at once; without one the reading goes alone"
+    ) func readingWaitsForLoop() async {
         let host = Host()
         let manager = GarminSmartwatchManager()
         manager.glucoseWaitForLoop = 0.5
@@ -1124,8 +1227,10 @@ import Testing
         #expect(host.reads == start + 2, "No loop result: the reading is read after the wait")
     }
 
-    @MainActor @Test("An override's start and stop are each sent to the Watch App, the same with commands on and off, and to no other app", arguments: [true, false])
-    func overrideStartAndStopSent(commandsOn: Bool) async throws {
+    @MainActor @Test(
+        "An override's start and stop are each sent to the Watch App, the same with commands on and off, and to no other app",
+        arguments: [true, false]
+    )  func overrideStartAndStopSent(commandsOn: Bool) async throws {
         let watchface = try #require(GarminWatchface.swissalpine.watchfaceUUID)
         let watchApp = try #require(GarminWatchApp.trioApp.appUUID)
         let host = Host()
@@ -1174,7 +1279,9 @@ import Testing
         #expect(host.reads == 3)
     }
 
-    @MainActor @Test("Garmin Connect missing raises a time-sensitive host alert; deleting the plugin retracts it") func connectMobileMissing() async {
+    @MainActor @Test(
+        "Garmin Connect missing raises a time-sensitive host alert; deleting the plugin retracts it"
+    ) func connectMobileMissing() async {
         let host = Host()
         let manager = GarminSmartwatchManager()
         manager.smartwatchManagerDelegate = host

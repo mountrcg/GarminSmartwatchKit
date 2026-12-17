@@ -1,10 +1,3 @@
-//
-//  GarminWatchSettings.swift
-//  GarminSmartwatchKit
-//
-//  From Trio's GarminWatchSettings and GarminDevice (Trio contributors, MIT).
-//
-
 import ConnectIQ
 import Foundation
 
@@ -103,13 +96,25 @@ public enum GarminTimeInRangeTarget: String, CaseIterable, Identifiable, Codable
     public func displayName(isMillimolesPerLiter: Bool) -> String {
         if isMillimolesPerLiter {
             switch self {
-            case .standard: return LocalizedString("Standard (3.9–10.0 mmol/L)", comment: "Garmin time in range: 70–180 mg/dL in mmol/L")
-            case .extended: return LocalizedString("Extended (3.5–10.0 mmol/L)", comment: "Garmin time in range: 63–180 mg/dL in mmol/L")
+            case .standard: return LocalizedString(
+                    "Standard (3.9–10.0 mmol/L)",
+                    comment: "Garmin time in range: 70–180 mg/dL in mmol/L"
+                )
+            case .extended: return LocalizedString(
+                    "Extended (3.5–10.0 mmol/L)",
+                    comment: "Garmin time in range: 63–180 mg/dL in mmol/L"
+                )
             }
         }
         switch self {
-        case .standard: return LocalizedString("Standard (70–180 mg/dL)", comment: "Garmin time in range: Trio's standard lower limit")
-        case .extended: return LocalizedString("Extended (63–180 mg/dL)", comment: "Garmin time in range: Trio's extended lower limit")
+        case .standard: return LocalizedString(
+                "Standard (70–180 mg/dL)",
+                comment: "Garmin time in range: Trio's standard lower limit"
+            )
+        case .extended: return LocalizedString(
+                "Extended (63–180 mg/dL)",
+                comment: "Garmin time in range: Trio's extended lower limit"
+            )
         }
     }
 }
@@ -231,7 +236,7 @@ public enum GarminWatchface: String, CaseIterable, Identifiable, Codable, Hashab
 }
 
 /// The one watch app that gets data, next to any watchface or none, and the only one that may send
-/// commands. The raw values are also the `owner` Complication and WatchControls read.
+/// commands. The raw values are also what `owner` Complication reads.
 public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
     public var id: String { rawValue }
 
@@ -242,8 +247,6 @@ public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashabl
     case loopApp
     /// Puts the values in any watchface's complications.
     case complication
-    /// A glance that can send commands.
-    case watchControls
 
     /// The apps that may be used on `host`: its own app, or either on an unknown host, and the others.
     public static func selectableCases(on host: GarminHost) -> [GarminWatchApp] {
@@ -262,10 +265,9 @@ public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashabl
 
     public var displayName: String {
         switch self {
-        case .trioApp: return LocalizedString("Trio App", comment: "Garmin watch app: Trio App, for Trio")
+        case .trioApp: return LocalizedString("Trio-WatchControl", comment: "Garmin watch app: Trio-WatchControl, for Trio")
         case .loopApp: return LocalizedString("Loop App", comment: "Garmin watch app: Loop App, for Loop")
         case .complication: return LocalizedString("Complication", comment: "Garmin watch app: complications")
-        case .watchControls: return "Trio-WatchControls"
         }
     }
 
@@ -275,7 +277,6 @@ public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashabl
         case .trioApp: return UUID(uuidString: "fbab5ed8-4aa6-4f53-8fb5-732660aa2e34")
         case .loopApp: return UUID(uuidString: "9004da04-2458-4440-820d-cb3b073160a0")
         case .complication: return UUID(uuidString: "0986fd19-604b-4bcb-a931-6f8621738682")
-        case .watchControls: return UUID(uuidString: "d504737e-8315-48d4-b07e-4c421ffb6f54")
         }
     }
 
@@ -285,20 +286,19 @@ public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashabl
         switch self {
         case .trioApp: return [.primaryAttribute, .colorScheme, .forecast, .timeInRange, .running]
         case .loopApp: return [.forecast, .timeInRange, .running]
-        case .complication, .watchControls: return [.attributes, .colorScheme]
+        case .complication: return [.attributes, .colorScheme]
         }
     }
 
     /// Each starts empty when opened.
     public var statusReply: GarminStatusReply { .always }
 
-    /// See `GarminWatchface.historySpan`. Trio App and Loop App get every reading the host has
-    /// (3 h); WatchControls shows only the newest.
+    /// See `GarminWatchface.historySpan`. Trio App and Loop App get every reading the host has (3 h).
     public var historySpan: TimeInterval {
         switch self {
-        case .trioApp, .loopApp: return 4 * 60 * 60
+        case .loopApp,
+             .trioApp: return 4 * 60 * 60
         case .complication: return 2 * 60 * 60
-        case .watchControls: return 0
         }
     }
 
@@ -306,7 +306,8 @@ public enum GarminWatchApp: String, CaseIterable, Identifiable, Codable, Hashabl
     public var maxEntries: Int? {
         switch self {
         case .complication: return 24
-        case .trioApp, .loopApp, .watchControls: return nil
+        case .loopApp,
+             .trioApp: return nil
         }
     }
 
@@ -356,7 +357,8 @@ public enum GarminDatafield: String, CaseIterable, Identifiable, Codable, Hashab
     /// draws the forecast cone, as a line when it is a single curve (Loop).
     public var payloadContent: GarminPayloadContent {
         switch self {
-        case .trio, .swissalpine: return .attributes
+        case .swissalpine,
+             .trio: return .attributes
         case .loopgraph: return .forecast
         case .none: return []
         }
@@ -372,7 +374,9 @@ public enum GarminDatafield: String, CaseIterable, Identifiable, Codable, Hashab
     public var historySpan: TimeInterval {
         switch self {
         case .loopgraph: return 2 * 60 * 60
-        case .trio, .swissalpine, .none: return 0
+        case .none,
+             .swissalpine,
+             .trio: return 0
         }
     }
 
@@ -381,7 +385,9 @@ public enum GarminDatafield: String, CaseIterable, Identifiable, Codable, Hashab
     public var maxEntries: Int? {
         switch self {
         case .loopgraph: return 24
-        case .trio, .swissalpine, .none: return nil
+        case .none,
+             .swissalpine,
+             .trio: return nil
         }
     }
 
@@ -441,7 +447,7 @@ public enum GarminChosenApp: Equatable, Sendable {
         }
     }
 
-    /// "watchface:Trio" or "watch app:Trio-WatchControls", as the device log names it.
+    /// "watchface:Trio" or "watch app:Trio-WatchControl", as the device log names it.
     var logName: String {
         switch self {
         case let .watchface(watchface): return "watchface:\(watchface.displayName)"
@@ -454,13 +460,12 @@ public enum GarminChosenApp: Equatable, Sendable {
 // MARK: - Command app
 
 /// The one watch app allowed to send commands; with several command apps installed, each
-/// would otherwise prompt. The raw values are the `owner` Complication and WatchControls read.
+/// would otherwise prompt. The raw values are what `owner` Complication reads.
 /// From mountrcg/Tai (MIT): https://github.com/mountrcg/Tai
 public enum GarminCommandApp: String, CaseIterable, Sendable {
     case trioApp
     case loopApp
     case complication
-    case watchControls
     case none
 
     /// The watch app while it gets data, but never the other host's; with none, no app may send.
@@ -530,7 +535,6 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         commandWatchID = watches.first
     }
 
-
     /// What the chosen apps read between them.
     public var payloadContent: GarminPayloadContent {
         chosenApps.reduce(GarminPayloadContent()) { $0.union($1.payloadContent) }
@@ -561,7 +565,6 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
     public var historySpacing: TimeInterval {
         chosenApps.filter { $0.historySpan > 0 }.map(\.historySpacing).min() ?? watchface.historySpacing
     }
-
 
     /// Each setting missing from what was saved (one added since) or no longer
     /// known (a choice removed since) takes its default, rather than all of them

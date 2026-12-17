@@ -8,21 +8,18 @@ import Testing
         try JSONDecoder().decode(GarminWatchSettings.self, from: Data(json.utf8))
     }
 
-    @Test("Commands are off by default")
-    func commandsOffByDefault() {
+    @Test("Commands are off by default")  func commandsOffByDefault() {
         #expect(GarminWatchSettings().isCommandControlEnabled == false)
     }
 
-    @Test("Missing keys take their defaults and commands stay off")
-    func missingKeysDefault() throws {
+    @Test("Missing keys take their defaults and commands stay off")  func missingKeysDefault() throws {
         let settings = try decode("{}")
 
         #expect(settings == GarminWatchSettings())
         #expect(settings.isCommandControlEnabled == false)
     }
 
-    @Test("Settings from before commands existed keep their values and leave commands off")
-    func previousVersionKeepsValues() throws {
+    @Test("Settings from before commands existed keep their values and leave commands off")  func previousVersionKeepsValues() throws {
         let json = """
         {"watchface": "complication", "datafield": "trio", "primaryAttributeChoice": "sensRatio", \
         "isWatchfaceDataEnabled": true}
@@ -38,8 +35,7 @@ import Testing
         #expect(settings.isCommandControlEnabled == false)
     }
 
-    @Test("An unreadable command setting decodes as off without resetting the others")
-    func unreadableCommandSettingIsOff() throws {
+    @Test("An unreadable command setting decodes as off without resetting the others")  func unreadableCommandSettingIsOff() throws {
         let settings = try decode(#"{"watchface": "swissalpine", "isCommandControlEnabled": "yes"}"#)
 
         #expect(settings.watchface == .swissalpine)
@@ -49,16 +45,14 @@ import Testing
     @Test("Saved without a command watch, or with an unreadable one, no watch is picked", arguments: [
         #"{"isCommandControlEnabled": true}"#,
         #"{"isCommandControlEnabled": true, "commandWatchID": "fenix"}"#
-    ])
-    func commandWatchMissing(json: String) throws {
+    ])  func commandWatchMissing(json: String) throws {
         let settings = try decode(json)
 
         #expect(settings.isCommandControlEnabled)
         #expect(settings.commandWatchID == nil)
     }
 
-    @Test("Commands turned on survive an encode and decode round trip")
-    func roundTrip() throws {
+    @Test("Commands turned on survive an encode and decode round trip")  func roundTrip() throws {
         var settings = GarminWatchSettings()
         settings.watchface = .swissalpine
         settings.datafield = .loopgraph

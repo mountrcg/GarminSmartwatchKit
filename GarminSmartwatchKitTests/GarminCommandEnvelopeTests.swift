@@ -25,30 +25,26 @@ import Testing
 
     // MARK: - Read requests
 
-    @Test("Bare status string is the legacy status request, any other string is invalid")
-    func legacyStatus() {
+    @Test("Bare status string is the legacy status request, any other string is invalid")  func legacyStatus() {
         #expect(GarminCommandEnvelope.parse("status") == .legacyStatus)
         #expect(GarminCommandEnvelope.parse("bolus") == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse("") == .invalid(requestID: nil))
     }
 
-    @Test("Messages that are neither a string nor a dictionary are invalid")
-    func otherMessageTypes() {
+    @Test("Messages that are neither a string nor a dictionary are invalid")  func otherMessageTypes() {
         #expect(GarminCommandEnvelope.parse(1) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse([1, 2]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(NSNull()) == .invalid(requestID: nil))
     }
 
-    @Test("v1 status and presets requests carry no other fields")
-    func readRequests() {
+    @Test("v1 status and presets requests carry no other fields")  func readRequests() {
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "status"]) == .status)
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "presets"]) == .presets)
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "presets", "extra": true]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "status", "requestId": requestID]) == .invalid(requestID: requestID))
     }
 
-    @Test("A version other than the number 1 is rejected, even with a request ID to answer")
-    func wrongVersion() {
+    @Test("A version other than the number 1 is rejected, even with a request ID to answer")  func wrongVersion() {
         #expect(GarminCommandEnvelope.parse(["v": 2, "req": "status"]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(["v": "1", "req": "status"]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(["v": NSNumber(value: true), "req": "status"]) == .invalid(requestID: nil))
@@ -59,16 +55,17 @@ import Testing
         #expect(GarminCommandEnvelope.parse(command) == .invalid(requestID: requestID))
     }
 
-    @Test("An unknown request, or an inbound ack or wake-up notice, is invalid")
-    func unknownRequests() {
+    @Test("An unknown request, or an inbound ack or wake-up notice, is invalid")  func unknownRequests() {
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "reboot"]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": 1]) == .invalid(requestID: nil))
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "ack", "requestId": requestID]) == .invalid(requestID: requestID))
-        #expect(GarminCommandEnvelope.parse(GarminCommandEnvelope.wakeUpNotice(commandApp: .complication)) == .invalid(requestID: nil))
+        #expect(
+            GarminCommandEnvelope
+                .parse(GarminCommandEnvelope.wakeUpNotice(commandApp: .complication)) == .invalid(requestID: nil)
+        )
     }
 
-    @Test("Only a command is a command")
-    func isCommand() {
+    @Test("Only a command is a command")  func isCommand() {
         #expect(GarminCommandEnvelope.parse(envelope(command: "cancelOverride", payload: [:])).isCommand)
         #expect(GarminCommandEnvelope.parse(envelope(command: "carbs", payload: ["carbs": "ten"])).isCommand == false)
         #expect(GarminCommandEnvelope.parse("status").isCommand == false)
@@ -79,8 +76,7 @@ import Testing
 
     // MARK: - Commands
 
-    @Test("Every command parses with its exact payload")
-    func commands() {
+    @Test("Every command parses with its exact payload")  func commands() {
         #expect(parsedCommand(envelope(command: "bolus", payload: ["bolus": 1.5])) == .bolus(1.5))
         #expect(parsedCommand(envelope(command: "bolus", payload: ["bolus": 2])) == .bolus(2))
         #expect(parsedCommand(envelope(command: "carbs", payload: ["carbs": 45])) == .carbs(45))
@@ -98,13 +94,11 @@ import Testing
         #expect(parsedCommand(envelope(command: "cancelTempTarget", payload: [:])) == .cancelTempTarget)
     }
 
-    @Test("A whole number sent as a float counts as an integer number of grams")
-    func wholeFloatGrams() {
+    @Test("A whole number sent as a float counts as an integer number of grams")  func wholeFloatGrams() {
         #expect(parsedCommand(envelope(command: "carbs", payload: ["carbs": NSNumber(value: 20.0)])) == .carbs(20))
     }
 
-    @Test("The command date is read as Unix milliseconds and the request ID is echoed")
-    func dateAndRequestID() {
+    @Test("The command date is read as Unix milliseconds and the request ID is echoed")  func dateAndRequestID() {
         guard case let .command(echoedID, uuid, date, _) = GarminCommandEnvelope.parse(
             envelope(command: "cancelOverride", payload: [:])
         ) else {
@@ -116,8 +110,7 @@ import Testing
         #expect(abs(date.timeIntervalSince1970 - 1_800_000_000.123) < 0.000_1)
     }
 
-    @Test("The request ID is echoed in the case it arrived in")
-    func requestIDEchoedVerbatim() {
+    @Test("The request ID is echoed in the case it arrived in")  func requestIDEchoedVerbatim() {
         var message = envelope(command: "cancelOverride", payload: [:])
         message["requestId"] = requestID.uppercased()
         guard case let .command(echoedID, uuid, _, _) = GarminCommandEnvelope.parse(message) else {
@@ -128,21 +121,28 @@ import Testing
         #expect(uuid == UUID(uuidString: requestID))
     }
 
-    @Test("A Monkey C Float bolus is rounded to 0.001 U")
-    func floatRounding() {
+    @Test("A Monkey C Float bolus is rounded to 0.001 U")  func floatRounding() {
         let payload: [String: Any] = ["bolus": NSNumber(value: Float(0.1))]
         #expect(parsedCommand(envelope(command: "bolus", payload: payload)) == .bolus(Decimal(string: "0.1")!))
 
         let meal: [String: Any] = ["carbs": 30, "bolus": NSNumber(value: Float(2.35))]
-        #expect(parsedCommand(envelope(command: "mealBolus", payload: meal)) == .mealBolus(carbs: 30, bolus: Decimal(string: "2.35")!))
+        #expect(
+            parsedCommand(envelope(command: "mealBolus", payload: meal)) ==
+                .mealBolus(carbs: 30, bolus: Decimal(string: "2.35")!)
+        )
     }
 
-    @Test("Booleans are not numbers")
-    func booleansRejectedAsNumbers() {
+    @Test("Booleans are not numbers")  func booleansRejectedAsNumbers() {
         let yes = NSNumber(value: true)
         let no = NSNumber(value: false)
-        #expect(GarminCommandEnvelope.parse(envelope(command: "bolus", payload: ["bolus": yes])) == .invalid(requestID: requestID))
-        #expect(GarminCommandEnvelope.parse(envelope(command: "carbs", payload: ["carbs": yes])) == .invalid(requestID: requestID))
+        #expect(
+            GarminCommandEnvelope
+                .parse(envelope(command: "bolus", payload: ["bolus": yes])) == .invalid(requestID: requestID)
+        )
+        #expect(
+            GarminCommandEnvelope
+                .parse(envelope(command: "carbs", payload: ["carbs": yes])) == .invalid(requestID: requestID)
+        )
         #expect(GarminCommandEnvelope.parse(envelope(command: "carbs", payload: ["carbs": no])) == .invalid(requestID: requestID))
         #expect(
             GarminCommandEnvelope.parse(envelope(command: "mealBolus", payload: ["carbs": 20, "bolus": yes]))
@@ -154,12 +154,18 @@ import Testing
         #expect(GarminCommandEnvelope.parse(asDate) == .invalid(requestID: requestID))
     }
 
-    @Test("Grams must be whole numbers")
-    func nonIntegerGramsRejected() {
-        let values: [Any] = [12.5, NSNumber(value: Float(0.5)), "12", NSNumber(value: Double.nan), NSNumber(value: Double.infinity)]
+    @Test("Grams must be whole numbers")  func nonIntegerGramsRejected() {
+        let values: [Any] = [
+            12.5,
+            NSNumber(value: Float(0.5)),
+            "12",
+            NSNumber(value: Double.nan),
+            NSNumber(value: Double.infinity)
+        ]
         for grams in values {
             #expect(
-                GarminCommandEnvelope.parse(envelope(command: "carbs", payload: ["carbs": grams])) == .invalid(requestID: requestID),
+                GarminCommandEnvelope
+                    .parse(envelope(command: "carbs", payload: ["carbs": grams])) == .invalid(requestID: requestID),
                 "carbs \(grams)"
             )
             #expect(
@@ -170,8 +176,7 @@ import Testing
         }
     }
 
-    @Test("A non-finite bolus is rejected")
-    func nonFiniteBolusRejected() {
+    @Test("A non-finite bolus is rejected")  func nonFiniteBolusRejected() {
         for units in [Double.nan, Double.infinity, -Double.infinity] {
             #expect(
                 GarminCommandEnvelope.parse(envelope(command: "bolus", payload: ["bolus": NSNumber(value: units)]))
@@ -180,8 +185,7 @@ import Testing
         }
     }
 
-    @Test("Payloads must have exactly the keys of their command")
-    func strictPayloadKeys() {
+    @Test("Payloads must have exactly the keys of their command")  func strictPayloadKeys() {
         let cases: [(command: String, payload: [String: Any])] = [
             ("bolus", ["bolus": 1, "note": "x"]),
             ("bolus", ["carbs": 1]),
@@ -205,8 +209,7 @@ import Testing
         }
     }
 
-    @Test("Wrongly typed payload values are rejected")
-    func wronglyTypedPayloads() {
+    @Test("Wrongly typed payload values are rejected")  func wronglyTypedPayloads() {
         let cases: [(command: String, payload: [String: Any])] = [
             ("bolus", ["bolus": "1"]),
             ("carbs", ["carbs": "12"]),
@@ -221,17 +224,18 @@ import Testing
         }
     }
 
-    @Test("Unknown commands are rejected")
-    func unknownCommands() {
+    @Test("Unknown commands are rejected")  func unknownCommands() {
         for name in ["requestBolusRecommendation", "unknown", "", "Bolus"] {
-            #expect(GarminCommandEnvelope.parse(envelope(command: name, payload: [:])) == .invalid(requestID: requestID), "\(name)")
+            #expect(
+                GarminCommandEnvelope.parse(envelope(command: name, payload: [:])) == .invalid(requestID: requestID),
+                "\(name)"
+            )
         }
     }
 
     // MARK: - Command envelopes
 
-    @Test("Malformed command envelopes are rejected but keep their request ID for the ack")
-    func malformedEnvelopes() {
+    @Test("Malformed command envelopes are rejected but keep their request ID for the ack")  func malformedEnvelopes() {
         var extraField = envelope(command: "cancelOverride", payload: [:])
         extraField["auth"] = ["scheme": "hmac-sha256"]
         #expect(GarminCommandEnvelope.parse(extraField) == .invalid(requestID: requestID))
@@ -265,8 +269,7 @@ import Testing
         #expect(GarminCommandEnvelope.parse(numericCommand) == .invalid(requestID: requestID))
     }
 
-    @Test("A command envelope without a request ID is invalid and has nothing to answer")
-    func invalidWithoutRequestID() {
+    @Test("A command envelope without a request ID is invalid and has nothing to answer")  func invalidWithoutRequestID() {
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "command"]) == .invalid(requestID: nil))
 
         var missing = envelope(command: "cancelOverride", payload: [:])
@@ -278,8 +281,7 @@ import Testing
         #expect(GarminCommandEnvelope.parse(notAString) == .invalid(requestID: nil))
     }
 
-    @Test("A command whose request ID is not an RFC 4122 UUID is invalid but is answered with that ID")
-    func nonRFC4122RequestID() {
+    @Test("A command whose request ID is not an RFC 4122 UUID is invalid but is answered with that ID")  func nonRFC4122RequestID() {
         // variant nibble 'c' is the Microsoft layout, not RFC 4122
         let microsoft = "3f2b8c1e-4a5d-4e6f-ca7b-1c2d3e4f5a6b"
         var message = envelope(command: "cancelOverride", payload: [:])
@@ -290,8 +292,7 @@ import Testing
         #expect(GarminCommandEnvelope.parse(message) == .invalid(requestID: "not-a-uuid"))
     }
 
-    @Test("Request IDs must be RFC 4122 UUIDs")
-    func requestIDFormat() {
+    @Test("Request IDs must be RFC 4122 UUIDs")  func requestIDFormat() {
         #expect(GarminCommandEnvelope.rfc4122UUID(requestID) != nil)
         #expect(GarminCommandEnvelope.rfc4122UUID(requestID.uppercased()) != nil)
         #expect(GarminCommandEnvelope.rfc4122UUID("3f2b8c1e-4a5d-4e6f-ca7b-1c2d3e4f5a6b") == nil)
@@ -302,8 +303,7 @@ import Testing
 
     // MARK: - Log names
 
-    @Test("Log names describe the message without its values")
-    func logNames() {
+    @Test("Log names describe the message without its values")  func logNames() {
         #expect(GarminCommandEnvelope.parse("status").logName == "legacy status request")
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "status"]).logName == "status request")
         #expect(GarminCommandEnvelope.parse(["v": 1, "req": "presets"]).logName == "presets request")
@@ -313,8 +313,7 @@ import Testing
 
     // MARK: - Responses
 
-    @Test("An acknowledgment has exactly the v1 keys")
-    func acknowledgmentShape() {
+    @Test("An acknowledgment has exactly the v1 keys")  func acknowledgmentShape() {
         let reply = GarminCommandEnvelope.acknowledgment(
             requestID: requestID,
             result: .success(.carbsLogged, "Carbs logged.")
@@ -328,8 +327,7 @@ import Testing
         #expect(reply["message"] as? String == "Carbs logged.")
     }
 
-    @Test("A failed or partial result is acknowledged as not acknowledged with its own code")
-    func failureAcknowledgment() {
+    @Test("A failed or partial result is acknowledged as not acknowledged with its own code")  func failureAcknowledgment() {
         let failed = GarminCommandEnvelope.acknowledgment(requestID: requestID, result: .failure("Nope."))
         #expect(failed["acknowledged"] as? Bool == false)
         #expect(failed["ackCode"] as? String == "failure")
@@ -343,8 +341,7 @@ import Testing
         #expect(partial["ackCode"] as? String == "partial_failure")
     }
 
-    @Test("The ack codes keep their wire names")
-    func ackCodeWireNames() {
+    @Test("The ack codes keep their wire names")  func ackCodeWireNames() {
         #expect(GarminAckCode.carbsLogged.rawValue == "carbs_logged")
         #expect(GarminAckCode.overrideStarted.rawValue == "override_started")
         #expect(GarminAckCode.overrideStopped.rawValue == "override_stopped")
@@ -356,11 +353,13 @@ import Testing
         #expect(GarminAckCode.inProgress.rawValue == "in_progress")
     }
 
-    @Test("A presets response lists the presets and the capabilities, amounts as doubles")
-    func presetsResponseShape() throws {
+    @Test("A presets response lists the presets and the capabilities, amounts as doubles")  func presetsResponseShape() throws {
         let presets = GarminWatchCommandPresets(
             overridePresets: [GarminWatchPreset(name: "Sport", isEnabled: true)],
-            tempTargetPresets: [GarminWatchPreset(name: "Walk", isEnabled: false), GarminWatchPreset(name: "Eat", isEnabled: false)],
+            tempTargetPresets: [
+                GarminWatchPreset(name: "Walk", isEnabled: false),
+                GarminWatchPreset(name: "Eat", isEnabled: false)
+            ],
             capabilities: GarminWatchCommandCapabilities(
                 isCommandControlEnabled: true,
                 isBolusCommandEnabled: false,
@@ -396,9 +395,8 @@ import Testing
     }
 
     @Test("The wake-up notice has exactly the keys the watch apps read, and is always active", arguments: [
-        (GarminCommandApp.complication, "complication"), (.watchControls, "watchControls")
-    ])
-    func wakeUpNoticeShape(commandApp: GarminCommandApp, owner: String) {
+        (GarminCommandApp.complication, "complication")
+    ])  func wakeUpNoticeShape(commandApp: GarminCommandApp, owner: String) {
         let notice = GarminCommandEnvelope.wakeUpNotice(commandApp: commandApp)
         #expect(Set(notice.keys) == ["v", "req", "active", "owner"])
         #expect(notice["v"] as? Int == 1)
@@ -407,8 +405,7 @@ import Testing
         #expect(notice["owner"] as? String == owner)
     }
 
-    @Test("Commands off is a whole preset list with nothing in it")
-    func commandsOffShape() throws {
+    @Test("Commands off is a whole preset list with nothing in it")  func commandsOffShape() throws {
         let reply = GarminCommandEnvelope.commandsOffResponse()
         #expect(Set(reply.keys) == [
             "v", "req", "overridePresets", "tempTargetPresets",
@@ -420,8 +417,9 @@ import Testing
         #expect(try #require(reply["tempTargetPresets"] as? [[String: Any]]).isEmpty)
     }
 
-    @Test("A running override or temp target that isn't listed goes by name; without one the keys are left out")
-    func presetsResponseActive() {
+    @Test(
+        "A running override or temp target that isn't listed goes by name; without one the keys are left out"
+    )  func presetsResponseActive() {
         var presets = GarminWatchCommandPresets(overridePresets: [], tempTargetPresets: [])
         presets.activeOverride = "Pre-Meal"
         presets.activeTempTarget = "Temp target"
@@ -433,8 +431,7 @@ import Testing
         #expect(GarminCommandEnvelope.presetsResponse(presets)["activeTempTarget"] == nil)
     }
 
-    @Test("Presets without capabilities describe a phone that accepts nothing")
-    func presetsResponseDefaults() throws {
+    @Test("Presets without capabilities describe a phone that accepts nothing")  func presetsResponseDefaults() throws {
         let reply = GarminCommandEnvelope.presetsResponse(GarminWatchCommandPresets(overridePresets: [], tempTargetPresets: []))
 
         #expect(try #require(reply["overridePresets"] as? [[String: Any]]).isEmpty)
