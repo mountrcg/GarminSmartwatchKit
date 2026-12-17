@@ -72,6 +72,8 @@ struct GarminWatchCommandRequest: Equatable, Sendable {
     let requestID: UUID
     /// Watch app that sent the command; request IDs are only unique per app.
     let appUUID: UUID
+    /// The watch the command came from.
+    let watchID: UUID
     /// When the watch issued the command.
     let date: Date
     let command: GarminWatchCommand
@@ -118,6 +120,10 @@ struct GarminWatchPreset: Equatable, Sendable {
 struct GarminWatchCommandPresets: Equatable, Sendable {
     let overridePresets: [GarminWatchPreset]
     let tempTargetPresets: [GarminWatchPreset]
+    /// The name of the running override when no listed preset is it; `nil` otherwise.
+    var activeOverride: String?
+    /// As `activeOverride`, for the temp target.
+    var activeTempTarget: String?
     var capabilities = GarminWatchCommandCapabilities()
 }
 

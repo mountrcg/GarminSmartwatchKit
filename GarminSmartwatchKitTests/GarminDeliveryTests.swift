@@ -15,7 +15,11 @@ final class SpyConnectIQClient: GarminConnectIQClient, @unchecked Sendable {
         let deviceUUID: UUID
     }
 
+    /// Everything but the wake-up notices.
     private(set) var sent: [Sent] = []
+    /// Apart, so they don't count as state; answered at once with `noticeResult`.
+    private(set) var notices: [Sent] = []
+    var noticeResult: IQSendMessageResult = .success
     private(set) var registeredDevices: [UUID] = []
     private(set) var registeredApps: [(appUUID: UUID, deviceUUID: UUID)] = []
     /// Sends made off the main thread; delivery state lives on main, so this stays 0.
@@ -52,6 +56,11 @@ final class SpyConnectIQClient: GarminConnectIQClient, @unchecked Sendable {
         let deviceUUID: UUID = app.device.uuid
         let record = Sent(message: message, appUUID: app.uuid, deviceUUID: deviceUUID)
         if !Thread.isMainThread { offMainSends += 1 }
+        if (message as? [String: Any])?["req"] as? String == "ownerMode" {
+            notices.append(record)
+            completion(noticeResult)
+            return
+        }
         sent.append(record)
         if holdsCompletions {
             pending.append((record, completion))
@@ -95,24 +104,29 @@ final class DeliveryRig {
     let deviceA = IQDevice(id: UUID(), modelName: "fenix 8", friendlyName: "A")!
     let deviceB = IQDevice(id: UUID(), modelName: "Enduro 3", friendlyName: "B")!
 
-    let complicationUUID = GarminComplicationApp.uuid!
+    let complicationUUID = GarminWatchApp.complication.appUUID!
     let swissalpineUUID = GarminDatafield.swissalpine.datafieldUUID!
     let trioFieldUUID = GarminDatafield.trio.datafieldUUID!
 
-    /// The Complication app and the Swissalpine datafield on both devices unless told otherwise.
+    /// Complication as the watch app, no watchface, and the Swissalpine datafield on both devices unless
+    /// told otherwise. With `watchface`, that watchface instead of Complication.
     init(
-        watchface: GarminWatchface = .trio,
-        isWatchfaceDataEnabled: Bool = false,
-        isComplicationEnabled: Bool = true,
+        watchface: GarminWatchface? = nil,
+        isAppEnabled: Bool = true,
         datafield: GarminDatafield = .swissalpine,
         devices: [Int] = [0, 1]
     ) {
         manager.connectIQClient = spy
         manager.sendRetryDelay = 0.05
         var settings = GarminWatchSettings()
-        settings.watchface = watchface
-        settings.isWatchfaceDataEnabled = isWatchfaceDataEnabled
-        settings.appChoice = isComplicationEnabled ? .complication : .none
+        if let watchface {
+            settings.watchface = watchface
+            settings.isWatchfaceDataEnabled = isAppEnabled
+        } else {
+            settings.isWatchfaceDataEnabled = false
+            settings.watchApp = .complication
+            settings.isWatchAppEnabled = isAppEnabled
+        }
         settings.datafield = datafield
         manager.settings = settings
         let all = [deviceA, deviceB]
@@ -199,10 +213,10 @@ final class DeliveryRig {
         ])
     }
 
-    @Test("A registered app is the chosen watchface or datafield; any other app is none of them")
+    @Test("A registered app is the chosen watch app or datafield; any other app is none of them")
     func chosenApp() {
         let rig = DeliveryRig(devices: [0])
-        #expect(rig.manager.chosenApp(for: rig.complicationUUID) == .complication)
+        #expect(rig.manager.chosenApp(for: rig.complicationUUID) == .watchApp(.complication))
         #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == .datafield(.swissalpine))
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == nil, "Not the chosen datafield")
         #expect(rig.manager.chosenApp(for: UUID()) == nil)
@@ -224,18 +238,23 @@ final class DeliveryRig {
         #expect(datafield.count == 1, "SwissAlpine's datafield shows the newest reading only")
     }
 
-    @Test("Switching the datafield re-registers: the old one is no longer chosen, the new one is")
-    func switchingDatafield() {
+    @Test("Changing the datafield registers the new one and stops sending to the old one")
+    func datafieldChanged() throws {
         let rig = DeliveryRig(devices: [0])
-        #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == .datafield(.swissalpine))
+        #expect(Set(rig.spy.registeredApps.map(\.appUUID)) == [rig.complicationUUID, rig.swissalpineUUID])
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == nil)
 
         var settings = rig.manager.settings
         settings.datafield = .trio
         rig.manager.settings = settings
-
+        #expect(rig.spy.registeredApps.map(\.appUUID).contains(rig.trioFieldUUID))
         #expect(rig.manager.chosenApp(for: rig.swissalpineUUID) == nil)
         #expect(rig.manager.chosenApp(for: rig.trioFieldUUID) == .datafield(.trio))
+
+        rig.manager.broadcastWatchStateData(fullState())
+        #expect(rig.sends(to: rig.swissalpineUUID).isEmpty)
+        let message = try #require(rig.sends(to: rig.trioFieldUUID).first?.message as? [[String: Any]])
+        #expect(Set(message[0].keys) == ["sgv", "direction", "displayPrimaryAttributeChoice", "displaySecondaryAttributeChoice"])
     }
 
     @Test("A change in a part no app reads sends nothing; one in a part an app reads goes to that app")
@@ -286,9 +305,9 @@ final class DeliveryRig {
         #expect(rig.spy.sent.count == 1)
     }
 
-    @Test("Without the Complication app enabled only the datafield gets sent to")
-    func complicationDisabled() {
-        let rig = DeliveryRig(isComplicationEnabled: false, devices: [0])
+    @Test("Without the watch app only the datafield gets sent to")
+    func watchAppDisabled() {
+        let rig = DeliveryRig(isAppEnabled: false, devices: [0])
         rig.broadcast(120)
         #expect(rig.spy.sent.count == 1)
         #expect(rig.sends(to: rig.complicationUUID).isEmpty)
@@ -422,7 +441,7 @@ final class DeliveryRig {
         rig.broadcast(120)
         #expect(rig.sends(to: rig.swissalpineUUID).count == 2)
         #expect(rig.manager.lastSentDataHashes[key] != nil)
-        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
+        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watch app is not sent the unchanged state")
     }
 
     // MARK: - Status requests
@@ -468,7 +487,7 @@ final class DeliveryRig {
 
     @Test("A watchface's status request sends nothing it already confirmed; a changed state still goes")
     func statusRequestWhenChanged() async {
-        let rig = DeliveryRig(watchface: .swissalpine, isWatchfaceDataEnabled: true, isComplicationEnabled: false, datafield: .none, devices: [0])
+        let rig = DeliveryRig(watchface: .swissalpine, datafield: .none, devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
         rig.broadcast(120)
@@ -487,7 +506,7 @@ final class DeliveryRig {
 
     @Test("A watchface owed a state gets it when it asks")
     func statusRequestWhenChangedFlushesOwed() async {
-        let rig = DeliveryRig(watchface: .swissalpine, isWatchfaceDataEnabled: true, isComplicationEnabled: false, datafield: .none, devices: [0])
+        let rig = DeliveryRig(watchface: .swissalpine, datafield: .none, devices: [0])
         let faceUUID = GarminWatchface.swissalpine.watchfaceUUID!
         let key = rig.key(faceUUID, on: rig.deviceA)
         rig.spy.setResult(.failure_DeviceIsBusy, for: faceUUID, on: rig.deviceA.uuid)
@@ -718,7 +737,7 @@ final class DeliveryRig {
         #expect(Set(rig.manager.owedDeliveries.keys) == [swissKey])
 
         rig.broadcast(120)
-        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watchface is not sent the unchanged state")
+        #expect(rig.sends(to: rig.complicationUUID).count == 1, "The confirmed watch app is not sent the unchanged state")
         #expect(rig.sends(to: rig.swissalpineUUID).count == 3, "The owed datafield gets it again")
     }
 }

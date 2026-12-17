@@ -72,6 +72,11 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
     /// Scheduled Profile target currently active
     var targetGlucose: Int16?
 
+    /// The host app's name ("Trio", "Loop"), for the watch to show; only in the
+    /// first entry. For display only: a watch app takes what it can do from the
+    /// values it gets, never from this name.
+    var host: String?
+
     /// Time of the forecast cone's first value in milliseconds since Unix epoch
     /// (only in the first array entry). The values are 5 minutes apart.
     var forecastDate: UInt64?
@@ -91,6 +96,20 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
     var tirInRange: Int?
     var tirHigh: Int?
 
+    /// The name of the override (Loop: preset) running now, only in the first entry;
+    /// left out while none runs. For display only: the watch can't act on it, and gets
+    /// it whether or not commands are on.
+    var overrideName: String?
+
+    /// When it ends, in milliseconds since Unix epoch; left out when open-ended.
+    var overrideEnd: UInt64?
+
+    /// The temp target running now, as `overrideName`.
+    var tempTargetName: String?
+
+    /// When it ends, as `overrideEnd`.
+    var tempTargetEnd: UInt64?
+
     public static func == (lhs: GarminWatchState, rhs: GarminWatchState) -> Bool {
         lhs.date == rhs.date &&
             lhs.glucoseDate == rhs.glucoseDate &&
@@ -109,12 +128,17 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
             lhs.displaySecondaryAttributeChoice == rhs.displaySecondaryAttributeChoice &&
             lhs.glucoseColorScheme == rhs.glucoseColorScheme &&
             lhs.targetGlucose == rhs.targetGlucose &&
+            lhs.host == rhs.host &&
             lhs.forecastDate == rhs.forecastDate &&
             lhs.forecastLow == rhs.forecastLow &&
             lhs.forecastHigh == rhs.forecastHigh &&
             lhs.tirLow == rhs.tirLow &&
             lhs.tirInRange == rhs.tirInRange &&
-            lhs.tirHigh == rhs.tirHigh
+            lhs.tirHigh == rhs.tirHigh &&
+            lhs.overrideName == rhs.overrideName &&
+            lhs.overrideEnd == rhs.overrideEnd &&
+            lhs.tempTargetName == rhs.tempTargetName &&
+            lhs.tempTargetEnd == rhs.tempTargetEnd
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -135,12 +159,17 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
         hasher.combine(displaySecondaryAttributeChoice)
         hasher.combine(glucoseColorScheme)
         hasher.combine(targetGlucose)
+        hasher.combine(host)
         hasher.combine(forecastDate)
         hasher.combine(forecastLow)
         hasher.combine(forecastHigh)
         hasher.combine(tirLow)
         hasher.combine(tirInRange)
         hasher.combine(tirHigh)
+        hasher.combine(overrideName)
+        hasher.combine(overrideEnd)
+        hasher.combine(tempTargetName)
+        hasher.combine(tempTargetEnd)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -161,12 +190,17 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
         case displaySecondaryAttributeChoice
         case glucoseColorScheme
         case targetGlucose
+        case host
         case forecastDate
         case forecastLow
         case forecastHigh
         case tirLow
         case tirInRange
         case tirHigh
+        case overrideName = "override"
+        case overrideEnd
+        case tempTargetName = "tempTarget"
+        case tempTargetEnd
     }
 
     /// Custom encoding that excludes nil values from the JSON output
@@ -191,12 +225,17 @@ public struct GarminWatchState: Hashable, Equatable, Sendable, Encodable {
         try container.encodeIfPresent(displaySecondaryAttributeChoice, forKey: .displaySecondaryAttributeChoice)
         try container.encodeIfPresent(glucoseColorScheme, forKey: .glucoseColorScheme)
         try container.encodeIfPresent(targetGlucose, forKey: .targetGlucose)
+        try container.encodeIfPresent(host, forKey: .host)
         try container.encodeIfPresent(forecastDate, forKey: .forecastDate)
         try container.encodeIfPresent(forecastLow, forKey: .forecastLow)
         try container.encodeIfPresent(forecastHigh, forKey: .forecastHigh)
         try container.encodeIfPresent(tirLow, forKey: .tirLow)
         try container.encodeIfPresent(tirInRange, forKey: .tirInRange)
         try container.encodeIfPresent(tirHigh, forKey: .tirHigh)
+        try container.encodeIfPresent(overrideName, forKey: .overrideName)
+        try container.encodeIfPresent(overrideEnd, forKey: .overrideEnd)
+        try container.encodeIfPresent(tempTargetName, forKey: .tempTargetName)
+        try container.encodeIfPresent(tempTargetEnd, forKey: .tempTargetEnd)
     }
 
     private static func twoPlaces(_ value: Double) -> Double {
@@ -218,6 +257,10 @@ public struct GarminHostData {
     /// The host's low and high glucose limits, for display only (never for alarms).
     /// Read but not sent to the watch yet: no Garmin watch app uses them so far.
     public var glucoseDisplayLimits: ClosedRange<LoopQuantity>?
+    /// The host's override (Loop: preset) and temp target, for display only. Whether
+    /// each is running is checked when the state is built, as it can end in between.
+    public var activeOverride: TemporaryScheduleOverride?
+    public var activeTempTarget: TemporaryScheduleOverride?
 
     public init(
         displayUnit: LoopUnit,
@@ -227,7 +270,9 @@ public struct GarminHostData {
         tempBasal: DoseEntry? = nil,
         insulinSensitivity: LoopQuantity? = nil,
         correctionRange: ClosedRange<LoopQuantity>? = nil,
-        glucoseDisplayLimits: ClosedRange<LoopQuantity>? = nil
+        glucoseDisplayLimits: ClosedRange<LoopQuantity>? = nil,
+        activeOverride: TemporaryScheduleOverride? = nil,
+        activeTempTarget: TemporaryScheduleOverride? = nil
     ) {
         self.displayUnit = displayUnit
         self.glucoseSamples = glucoseSamples
@@ -237,6 +282,8 @@ public struct GarminHostData {
         self.insulinSensitivity = insulinSensitivity
         self.correctionRange = correctionRange
         self.glucoseDisplayLimits = glucoseDisplayLimits
+        self.activeOverride = activeOverride
+        self.activeTempTarget = activeTempTarget
     }
 
     /// How far back the readings the watch shows reach.
@@ -268,6 +315,8 @@ public extension GarminWatchState {
         public var historySpacing: TimeInterval
         /// The most entries to send, the newest included (`GarminWatchface.maxEntries`).
         public var maxEntries: Int?
+        /// The host app's name for the watch to show (`GarminSmartwatchManager.declaredHostName`).
+        public var hostName: String?
         /// Which readings the time in range counts; `nil` (off) sends none.
         public var timeInRangePeriod: GarminTimeInRangePeriod?
         /// The range the time in range counts as in range.
@@ -280,6 +329,7 @@ public extension GarminWatchState {
             historySpan: TimeInterval,
             historySpacing: TimeInterval,
             maxEntries: Int? = nil,
+            hostName: String? = nil,
             timeInRangePeriod: GarminTimeInRangePeriod? = nil,
             timeInRangeTarget: GarminTimeInRangeTarget = .standard
         ) {
@@ -289,6 +339,7 @@ public extension GarminWatchState {
             self.historySpan = historySpan
             self.historySpacing = historySpacing
             self.maxEntries = maxEntries
+            self.hostName = hostName
             self.timeInRangePeriod = timeInRangePeriod
             self.timeInRangeTarget = timeInRangeTarget
         }
@@ -340,6 +391,8 @@ public extension GarminWatchState {
         first.displayPrimaryAttributeChoice = options.primaryAttributeChoice
         first.displaySecondaryAttributeChoice = options.secondaryAttributeChoice
         first.glucoseColorScheme = options.glucoseColorScheme
+        first.host = options.hostName
+
         let cone = forecastCone(loop.predictedGlucose)
         if let start = cone.first?.date {
             first.forecastDate = milliseconds(start)
@@ -355,12 +408,33 @@ public extension GarminWatchState {
             first.tirHigh = percentages.high
         }
 
+        if let active = running(host.activeOverride, now: now) {
+            first.overrideName = GarminRunningName.of(active, fallback: GarminRunningName.override(hostName: options.hostName))
+            first.overrideEnd = end(of: active)
+        }
+        if let active = running(host.activeTempTarget, now: now) {
+            first.tempTargetName = GarminRunningName.of(active, fallback: GarminRunningName.tempTarget)
+            first.tempTargetEnd = end(of: active)
+        }
+
         return [first] + history(after: readings, options: options).map { reading in
             var state = GarminWatchState()
             state.date = milliseconds(reading.startDate)
             state.sgv = mgdL(mgdLValue(reading.quantity))
             return state
         }
+    }
+
+    /// `adjustment` while it runs; `nil` before its start and from its end on.
+    private static func running(_ adjustment: TemporaryScheduleOverride?, now: Date) -> TemporaryScheduleOverride? {
+        guard let adjustment, adjustment.startDate <= now, now < adjustment.actualEndDate else { return nil }
+        return adjustment
+    }
+
+
+    /// When `adjustment` ends; `nil` when open-ended, which LoopKit gives as `.distantFuture`.
+    private static func end(of adjustment: TemporaryScheduleOverride) -> UInt64? {
+        adjustment.actualEndDate < .distantFuture ? milliseconds(adjustment.actualEndDate) : nil
     }
 
     /// How far apart another app's copy of a reading can be from the host's own: as
@@ -542,12 +616,12 @@ extension GarminWatchState {
     /// The keys of the optional parts of the payload, all on the first entry.
     static func keys(for content: GarminPayloadContent) -> Set<String> {
         var keys: [CodingKeys] = []
-        if content.contains(.attributes) {
-            keys += [.displayPrimaryAttributeChoice, .displaySecondaryAttributeChoice]
-        }
+        if content.contains(.primaryAttribute) { keys.append(.displayPrimaryAttributeChoice) }
+        if content.contains(.secondaryAttribute) { keys.append(.displaySecondaryAttributeChoice) }
         if content.contains(.colorScheme) { keys.append(.glucoseColorScheme) }
         if content.contains(.forecast) { keys += [.forecastDate, .forecastLow, .forecastHigh] }
         if content.contains(.timeInRange) { keys += [.tirLow, .tirInRange, .tirHigh] }
+        if content.contains(.running) { keys += [.overrideName, .overrideEnd, .tempTargetName, .tempTargetEnd] }
         return Set(keys.map(\.rawValue))
     }
 
