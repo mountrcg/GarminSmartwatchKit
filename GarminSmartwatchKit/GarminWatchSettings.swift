@@ -281,11 +281,6 @@ public enum GarminDatafield: String, CaseIterable, Identifiable, Codable, Hashab
     /// Read from settings saved when only one datafield could be chosen; never offered.
     case none
 
-    /// The datafields the user can choose.
-    public static var selectableCases: [GarminDatafield] {
-        allCases.filter { $0 != .none }
-    }
-
     public var displayName: String {
         switch self {
         case .trio: return LocalizedString("Trio", comment: "Garmin datafield: Trio")
@@ -500,8 +495,8 @@ public enum GarminAppChoice: String, CaseIterable, Identifiable, Codable, Hashab
 /// The plugin's settings, saved in its `rawState`.
 public struct GarminWatchSettings: Codable, Hashable, Sendable {
     public var watchface: GarminWatchface = .trio
-    /// The datafields that get data, in the order chosen; empty for none.
-    public var datafields: [GarminDatafield] = [.trio]
+    /// The one datafield that gets data, or `.none`.
+    public var datafield: GarminDatafield = .trio
     public var primaryAttributeChoice: GarminPrimaryAttributeChoice = .cob
     public var secondaryAttributeChoice: GarminSecondaryAttributeChoice = .tbr
     public var glucoseColorScheme: GarminGlucoseColorScheme = .staticColor
@@ -521,20 +516,11 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
 
     public init() {}
 
-    /// Adds the datafield, or removes it when it is chosen already.
-    public mutating func toggleDatafield(_ datafield: GarminDatafield) {
-        if let index = datafields.firstIndex(of: datafield) {
-            datafields.remove(at: index)
-        } else if datafield != .none {
-            datafields.append(datafield)
-        }
-    }
-
-    /// What the chosen watchface, datafields and App choice read between them. The
+    /// What the chosen watchface, datafield and App choice read between them. The
     /// watchface counts even while Send to Watchface is off, as that is often only while
     /// the user switches watchfaces on the watch.
     public var payloadContent: GarminPayloadContent {
-        var content = datafields.reduce(watchface.payloadContent) { $0.union($1.payloadContent) }
+        var content = watchface.payloadContent.union(datafield.payloadContent)
         switch appChoice {
         case .none: break
         case .complication: content.formUnion(GarminComplicationApp.payloadContent)
@@ -543,8 +529,8 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         return content
     }
 
-    /// The watchface, every chosen datafield, and the App choice if any. The watchface
-    /// counts even while Send to Watchface is off, as for `payloadContent`.
+    /// The watchface, the datafield if one is chosen, and the App choice if any. The
+    /// watchface counts even while Send to Watchface is off, as for `payloadContent`.
     public var chosenApps: [GarminChosenApp] {
         let appChosen: [GarminChosenApp]
         switch appChoice {
@@ -552,7 +538,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         case .complication: appChosen = [.complication]
         case .trioApp: appChosen = [.trioApp]
         }
-        return [.watchface(watchface)] + datafields.map { .datafield($0) } + appChosen
+        return [.watchface(watchface)] + (datafield == .none ? [] : [.datafield(datafield)]) + appChosen
     }
 
     /// How far back the readings are read for the chosen apps together: as far as the
@@ -568,15 +554,6 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         chosenApps.filter { $0.historySpan > 0 }.map(\.historySpacing).min() ?? watchface.historySpacing
     }
 
-    /// Without `.none` and repeats, in the order chosen.
-    private static func sanitized(_ datafields: [GarminDatafield]) -> [GarminDatafield] {
-        var selection: [GarminDatafield] = []
-        for datafield in datafields where datafield != .none && !selection.contains(datafield) {
-            selection.append(datafield)
-        }
-        return selection
-    }
-
     /// Each setting missing from what was saved (one added since) or no longer
     /// known (a choice removed since) takes its default, rather than all of them
     /// going back to theirs.
@@ -589,14 +566,13 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
         // The retired Complication watchface choice: its settings carry over to the App toggle.
         let savedWatchfaceWasComplication = (try? container.decodeIfPresent(String.self, forKey: .watchface)) == "complication"
         watchface = value(.watchface, or: defaults.watchface)
-        if let saved = (try? container.decodeIfPresent([String].self, forKey: .datafields)) ?? nil {
-            // One by one, so a datafield this version doesn't know leaves the others.
-            datafields = Self.sanitized(saved.compactMap(GarminDatafield.init(rawValue:)))
-        } else if let single = (try? container.decodeIfPresent(GarminDatafield.self, forKey: .datafield)) ?? nil {
-            // Saved when only one datafield could be chosen.
-            datafields = Self.sanitized([single])
+        if let single = (try? container.decodeIfPresent(GarminDatafield.self, forKey: .datafield)) ?? nil {
+            datafield = single
+        } else if let saved = (try? container.decodeIfPresent([String].self, forKey: .datafields)) ?? nil {
+            // From the brief window more than one datafield could be chosen: keeps the first.
+            datafield = saved.compactMap(GarminDatafield.init(rawValue:)).first { $0 != .none } ?? .none
         } else {
-            datafields = defaults.datafields
+            datafield = defaults.datafield
         }
         primaryAttributeChoice = value(.primaryAttributeChoice, or: defaults.primaryAttributeChoice)
         secondaryAttributeChoice = value(.secondaryAttributeChoice, or: defaults.secondaryAttributeChoice)
@@ -622,11 +598,7 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(watchface, forKey: .watchface)
-        try container.encode(datafields, forKey: .datafields)
-        // For a downgrade: the previous version reads only this key and knows only Trio
-        // and SwissAlpine, so it gets the first of those chosen, or none.
-        let legacy = datafields.first { $0 == .trio || $0 == .swissalpine } ?? .none
-        try container.encode(legacy, forKey: .datafield)
+        try container.encode(datafield, forKey: .datafield)
         try container.encode(primaryAttributeChoice, forKey: .primaryAttributeChoice)
         try container.encode(secondaryAttributeChoice, forKey: .secondaryAttributeChoice)
         try container.encode(glucoseColorScheme, forKey: .glucoseColorScheme)
@@ -640,10 +612,10 @@ public struct GarminWatchSettings: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case watchface
-        case datafields
-        /// The single datafield older versions read and save: read only when `datafields`
-        /// is missing, and still written so an older version finds one.
         case datafield
+        /// From the brief window more than one datafield could be chosen: read only when
+        /// `datafield` is missing, never written.
+        case datafields
         case primaryAttributeChoice
         case secondaryAttributeChoice
         case glucoseColorScheme
